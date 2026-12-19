@@ -92,6 +92,8 @@ fun NumberKeyboardLayout(
     isJapaneseKana: Boolean = false,
     /** 回车键动作名（换行、发送、搜索等），与主键盘同一来源，决定回车键图标。 */
     enterKeyText: String = "确定",
+    isAsciiMode: Boolean = false,
+    onCommitSymbol: ((String) -> Unit)? = null,
 ) {
     if (isJapaneseKana) {
         CompositionLocalProvider(LocalKeyboardPunctuation provides LocalKeyboardPunctuation.current?.copy(numberPanel = true)) {
@@ -116,6 +118,28 @@ fun NumberKeyboardLayout(
                 enterKeyText = enterKeyText,
             )
         }
+        return
+    }
+    if (com.kingzcheung.xime.ui.theme.LocalIos18Style.current) {
+        Ios18NumberSymbolLayout(
+            onKeyPress = onKeyPress,
+            onCommitSymbol = onCommitSymbol ?: onKeyPress,
+            isAsciiMode = isAsciiMode,
+            keyBackgroundColor = keyBackgroundColor,
+            keyTextColor = keyTextColor,
+            specialKeyBackgroundColor = specialKeyBackgroundColor,
+            specialKeyTextColor = specialKeyTextColor,
+            shadowEnabled = shadowEnabled,
+            shadowElevation = shadowElevation,
+            shadowShapeRadius = shadowShapeRadius,
+            keyCornerRadius = keyCornerRadius,
+            keySpacingX = keySpacingX,
+            keySpacingY = keySpacingY,
+            isFloatingMode = isFloatingMode,
+            enterKeyText = enterKeyText,
+            onKeyPressDown = onKeyPressDown,
+            modifier = modifier,
+        )
         return
     }
     KeyboardKeySpacingScope(modifier, columns = 5f * 3f / 3.4f,

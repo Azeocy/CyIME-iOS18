@@ -13,10 +13,10 @@ style:
   # 浅色/深色模式的配色，deep 为降级后备
   # 可选值：内置主题 id、color_schemes 中定义的 id、或 dynamic（莫奈取色，随壁纸取色，仅 Android 12+）
   color_scheme:
-    light: pure_black
+    light: ios18_native
     dark: "" # 默认沿用当前所选配色；可在自定义配置中指定独立深色主题
-  # 显示模式：0=浅色, 1=深色（默认）, 2=跟随系统
-  dark_mode: 1
+  # 显示模式：0=浅色, 1=深色, 2=跟随系统（iOS 18 默认跟随系统明暗）
+  dark_mode: 2
 
 # 配色方案可配置背景类型（纯色/渐变/图片），默认均为纯色。
 # 如需渐变/图片背景，在 xime.custom.yaml 的对应主题下覆盖 keyboard_background 即可：
@@ -125,7 +125,9 @@ keyboard:
   # 各键盘可单独覆盖（可选），键盘名：qwerty / t9 / number / stroke / symbol / japanese_kana
   # 例如：t9: { spacing_x: 8, spacing_y: 8 }
   key:
-    corner_radius: 8
+    corner_radius: 5
+    qwerty: { spacing_x: 5, spacing_y: 10 }
+    t9: { spacing_x: 6, spacing_y: 8 }
 
   # ── 按键阴影（可选，不设置则使用默认值）──
   # enabled:            是否启用阴影

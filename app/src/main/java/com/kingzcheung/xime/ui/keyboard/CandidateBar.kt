@@ -765,7 +765,11 @@ fun CandidateBar(
                 // 同上：点在「<」和第一个候选之间算点候选，不算取消输入（#274）；后面是候选行时放进拉动区。
                 if (pullLeadingGap == 0.dp) Spacer(Modifier.width(4.dp).fillMaxHeight().candidateGapTaps())
             }
-            if (showLeftIcon) {
+            val hideIos18IdleToolbar = com.kingzcheung.xime.ui.theme.LocalIos18Style.current &&
+                state is CandidateBarState.Idle &&
+                page !is KeyboardPage.Overlay &&
+                !(page is KeyboardPage.Main && page.type == MainType.HANDWRITING)
+            if (showLeftIcon && !hideIos18IdleToolbar) {
                 when (state) {
                     is CandidateBarState.Idle -> {
                         val panelHasToolbarBack = page is KeyboardPage.Overlay &&
@@ -949,6 +953,9 @@ fun CandidateBar(
             if (state !is CandidateBarState.Idle) Spacer(modifier = Modifier.width(8.dp))
 
             when {
+                hideIos18IdleToolbar -> {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
                 state is CandidateBarState.Idle -> {
                     // 有自动填充建议时上面已经换成 [AutofillSuggestionBar]，这里只有工具栏。
                     // 左右两栏切换为单栏时槽位数会变。随中缝淡出，整行就位后再显现。

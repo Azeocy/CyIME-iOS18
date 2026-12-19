@@ -118,7 +118,11 @@ data class SwipeState(
 
 private val shadowColorCache = HashMap<Color, Color>()
 
-internal fun crispShadowColor(backgroundColor: Color): Color {
+internal fun crispShadowColor(backgroundColor: Color, ios18: Boolean = false): Color {
+    if (ios18) {
+        val luminance = 0.299f * backgroundColor.red + 0.587f * backgroundColor.green + 0.114f * backgroundColor.blue
+        return if (luminance > 0.5f) Color.Black.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.45f)
+    }
     return shadowColorCache.getOrPut(backgroundColor) {
         val r = backgroundColor.red
         val g = backgroundColor.green
@@ -192,11 +196,12 @@ fun KeyButton(
     val currentActions by rememberUpdatedState(keyActions)
 
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled) {
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled, ios18Style) {
         if (shadowEnabled && !frostedGlass.enabled) {
             val offsetPx = with(density) { shadowElevation.toPx() }
             val cornerPx = with(density) { KeyShapes.current.radius(shadowShapeRadius).toPx() }
-            val color = crispShadowColor(backgroundColor)
+            val color = crispShadowColor(backgroundColor, ios18Style)
             Modifier.drawBehind {
                 drawRoundRect(
                     color = color,
@@ -793,12 +798,13 @@ fun SwipeableKeyButton(
         LocalKeyboardInputPreferences.current.let { it.doublePinyinKeyHintsWithCorners || it.swipeUpHints || it.swipeDownHints }
 
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
     val hexagonal = LocalHoneycombKeys.current && (letterGroup ?: text).let { it.length == 1 && it[0].lowercaseChar() in 'a'..'z' }
-    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, resolvedBackground, frostedGlass.enabled, hexagonal) {
+    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, resolvedBackground, frostedGlass.enabled, hexagonal, ios18Style) {
         if (shadowEnabled && !frostedGlass.enabled && !hexagonal) {
             val offsetPx = with(density) { shadowElevation.toPx() }
             val cornerPx = with(density) { KeyShapes.current.radius(shadowShapeRadius).toPx() }
-            val color = crispShadowColor(resolvedBackground)
+            val color = crispShadowColor(resolvedBackground, ios18Style)
             Modifier.drawBehind {
                 drawRoundRect(
                     color = color,
@@ -1118,11 +1124,12 @@ fun IconKeyButton(
     val density = LocalDensity.current
 
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled) {
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled, ios18Style) {
         if (shadowEnabled && !frostedGlass.enabled) {
             val offsetPx = with(density) { shadowElevation.toPx() }
             val cornerPx = with(density) { KeyShapes.current.radius(shadowShapeRadius).toPx() }
-            val color = crispShadowColor(backgroundColor)
+            val color = crispShadowColor(backgroundColor, ios18Style)
             Modifier.drawBehind {
                 drawRoundRect(
                     color = color,
@@ -1272,11 +1279,12 @@ fun SwipeableIconKeyButton(
     val density = LocalDensity.current
 
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled) {
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled, ios18Style) {
         if (shadowEnabled && !frostedGlass.enabled) {
             val offsetPx = with(density) { shadowElevation.toPx() }
             val cornerPx = with(density) { KeyShapes.current.radius(shadowShapeRadius).toPx() }
-            val color = crispShadowColor(backgroundColor)
+            val color = crispShadowColor(backgroundColor, ios18Style)
             Modifier.drawBehind {
                 drawRoundRect(
                     color = color,

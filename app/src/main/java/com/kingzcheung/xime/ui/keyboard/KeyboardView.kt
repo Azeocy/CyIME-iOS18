@@ -26,6 +26,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Card
@@ -566,7 +569,14 @@ fun KeyboardView(
         LocalDeleteDrag provides callbacks.startDeleteDrag.takeUnless {
             (page is KeyboardPage.Main && page.type == MainType.HANDWRITING) || !inputPreferences.swipeDistanceDelete },
         LocalDeleteHold provides callbacks.startDeleteHold,
-        LocalEnterKeyColors provides KeyboardKeyColors(KeyboardThemes.getEnterKeyColor(state.themeId, state.isDarkTheme), specialKeyTextColor),
+        com.kingzcheung.xime.ui.theme.LocalIos18Style provides (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID),
+        LocalEnterKeyColors provides KeyboardThemes.getEnterKeyColor(state.themeId, state.isDarkTheme).let { enterBg ->
+            val fg = if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID &&
+                (0.299f * enterBg.red + 0.587f * enterBg.green + 0.114f * enterBg.blue) < 0.5f) {
+                Color.White
+            } else specialKeyTextColor
+            KeyboardKeyColors(enterBg, fg)
+        },
         LocalFunctionKeyColors provides KeyboardKeyColors(specialKeyBgColor, specialKeyTextColor),
         LocalKeyboardInputActions provides KeyboardInputActions(
             englishLetters = state.isAsciiMode,
@@ -3083,6 +3093,11 @@ fun KeyboardView(
                         keySpacingY = numberSpacing.second?.dp,
                         isJapaneseKana = japaneseNumberPage,
                         enterKeyText = state.enterKeyText,
+                        isAsciiMode = state.isAsciiMode,
+                        onCommitSymbol = { sym ->
+                            (callbacks.onCommitExactText ?: callbacks.onCommitText)?.invoke(sym)
+                                ?: callbacks.onKeyPress(sym, false)
+                        },
                         onKeyPressDown = callbacks.onKeyPressDown,
                         isFloatingMode = state.isFloatingMode,
                         specialKeyTextColor = specialKeyTextColor,
@@ -3178,7 +3193,9 @@ fun KeyboardView(
                 // 外壳单独一个函数（KeyboardBottomRowHost）：写在这个大 lambda 里会让它在正式包里超过 256 个寄存器（R8 会写错指令，见 proguard-rules.pro）。
                 // 这一排的按钮就地算，不留成整段都活着的局部变量（省寄存器）。
                 KeyboardBottomRowHost(state, inlineEditor, state.bottomButtons.mapNotNull(::quickAction), candidateTextColor, dividerColor, accentColor,
-                    candidateSelectedTextColor, keyBgColor, voiceAmplitudeState, callbacks)
+                    candidateSelectedTextColor, keyBgColor, voiceAmplitudeState, callbacks,
+                    onIos18GlobeLongPress = { viewModel.toggleOverlay(OverlayRoute.SchemaList) },
+                    onIos18MicLongPress = { viewModel.toggleOverlay(OverlayRoute.Menu) })
             }
 
             val configuration = LocalConfiguration.current
@@ -4212,7 +4229,68 @@ private fun KeyboardBottomRowHost(
     keyBgColor: Color,
     voiceAmplitudeState: State<Float>,
     callbacks: KeyboardCallbacks,
+    onIos18GlobeLongPress: (() -> Unit)? = null,
+    onIos18MicLongPress: (() -> Unit)? = null,
 ) {
+    if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID) {
+        val iconTint = if (state.isDarkTheme) Color.White.copy(alpha = 0.88f) else Color(0xFF50555C)
+        val cursorMove = if (LocalKeyboardInputPreferences.current.bottomLiftCursor) callbacks.onCursorMove else null
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(state.bottomRowDp.dp)
+                .padding(horizontal = 20.dp)
+                .testTag("ios18-bottom-chin"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .pointerInput(state.isAsciiMode) {
+                        detectTapGestures(
+                            onTap = { callbacks.onKeyPress("ime_switch", state.isAsciiMode) },
+                            onLongPress = { onIos18GlobeLongPress?.invoke() },
+                        )
+                    }
+                    .testTag("ios18-chin-globe"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Language,
+                    contentDescription = "切换语言（长按切换布局）",
+                    tint = iconTint,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(if (cursorMove != null) Modifier.bottomLiftCursor(cursorMove) { emptyList() } else Modifier)
+            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onTap = { callbacks.onVoiceStickyToggle?.invoke() },
+                            onLongPress = { onIos18MicLongPress?.invoke() },
+                        )
+                    }
+                    .testTag("ios18-chin-mic"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = "语音输入（长按打开菜单）",
+                    tint = if (state.voiceSticky) accentColor else iconTint,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        return
+    }
     val editingInline = inlineEditor.active
     val bottomLayout = QuickActionLayout(state.toolbarButtons, state.menuButtons, state.bottomButtons)
     // 菜单里直接编辑只管工具栏和菜单：这一排变淡、不接触摸，也不当拖放目标（不把编辑器传进去）。

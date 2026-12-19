@@ -121,23 +121,26 @@ android {
         // 安装身份（对外）与源码 namespace（内部）分离：
         // applicationId 使用 CyIME 自己的包名，namespace 保留 com.kingzcheung.xime，
         // 以便继续跟踪上游、避免大规模移动源码目录。
-        applicationId = "com.cyletix.cyime"
+        applicationId = "com.cyletix.cyime.ios18"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         // 按发布批次定号：兼容修复升 PATCH，兼容功能升 MINOR 并归零 PATCH。
         // 不兼容变更升 MAJOR；日常编辑不逐次升号。完整规则见 docs/packaging.md。
         // versionCode 是独立递增的交付序号；同批普通版与内置版共用。
-        versionCode = 20261638
-        versionName = "1.16.13"
+        versionCode = 20261639
+        versionName = "1.16.13-ios18.2"
 
 
         // Isolated Compose rendering on a local x86 emulator; ordinary device tests keep the full app.
         testInstrumentationRunner = if (providers.gradleProperty("uiRenderingOnly").orNull == "true")
             "com.kingzcheung.xime.ui.UiRenderingTestRunner" else "androidx.test.runner.AndroidJUnitRunner"
 
-        // NDK 配置
+        // NDK 配置（可通过 -PtargetAbi=arm64-v8a 仅编单架构以加快本地构建，且不注入 testOnly）
+        val targetAbis = providers.gradleProperty("targetAbi").orNull
+            ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
+            ?: listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            abiFilters += targetAbis
         }
 
         // 构建信息
@@ -154,6 +157,11 @@ android {
     }
 
     signingConfigs {
+        getByName("debug") {
+            // 补签 v1（JAR）+ v2，确保 vivo/华为/OPPO/小米等系统安装器均能正常校验安装。
+            enableV1Signing = true
+            enableV2Signing = true
+        }
         create("release") {
             if (keystorePropertiesFile.exists()) {
                 // 优先使用 storeFile（已存在的 keystore 文件）；否则解码 keyBase64。
@@ -313,10 +321,12 @@ android {
         checkDependencies = true
     }
 
-    // 分架构打包
+    // 分架构打包（传 -PtargetAbi=arm64-v8a 时由 defaultConfig.ndk.abiFilters 控制单架构输出，避免与 splits 冲突）
+    val targetAbiProp = providers.gradleProperty("targetAbi").orNull
+        ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }
     splits {
         abi {
-            isEnable = true
+            isEnable = targetAbiProp == null
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
             isUniversalApk = true

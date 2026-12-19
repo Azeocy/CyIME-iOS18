@@ -132,6 +132,7 @@ class XimeApplication : Application(), ImageLoaderFactory {
         runCatching { com.kingzcheung.xime.model.ModelManager.loadCachedRemote(this) }
         com.kingzcheung.xime.settings.LanguagePreferences.initialize(this)
         com.kingzcheung.xime.update.AppUpdater.init(this)
+        SettingsPreferences.applyIos18ForkDefaults(this)
         com.kingzcheung.xime.ui.theme.VisualStyles.current = SettingsPreferences.getVisualStyle(this)
         com.kingzcheung.xime.ui.theme.KeyShapes.current = SettingsPreferences.getKeyShape(this)
         com.kingzcheung.xime.ui.theme.IconAppearance.reload(this)

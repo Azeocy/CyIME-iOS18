@@ -82,6 +82,8 @@ data class BubbleDrawData(
     val reveal: Float = 1f,
     /** 整个气泡的透明度，出现和松手淡出用。 */
     val alpha: Float = 1f,
+    /** iOS 18 水滴形连接按压气泡：从按下的键帽平滑向上延展放大，边缘键自动贴边不裁切。 */
+    val ios18Teardrop: Boolean = false,
 )
 
 /** 按压气泡抬起后的滞留时长：随抬起瞬间消失看不清键位提示（主流输入法约 50~80ms），取中值。 */
@@ -226,7 +228,8 @@ internal fun bubbleReferenceHeightDp() =
 internal fun measureSwipeBubble(swipeState: SwipeState, keyBounds: Rect, keyBackgroundColor: Color,
     keyTextColor: Color, accentColor: Color, keyWidth: Float, keyboardWidth: Float, density: Density,
     referenceHeightDp: Float, longPressIconBitmaps: List<Bitmap> = emptyList(),
-    keyLabelTypeface: Typeface = AppFonts.keyLabelTypeface): BubbleDrawData? {
+    keyLabelTypeface: Typeface = AppFonts.keyLabelTypeface,
+    ios18Teardrop: Boolean = false): BubbleDrawData? {
     val isLongPressMode = swipeState.isLongPress && swipeState.longPressItems.isNotEmpty()
     val displayText = if (isLongPressMode) null
         else if (swipeState.isPressed) swipeState.pressedText
@@ -247,7 +250,7 @@ internal fun measureSwipeBubble(swipeState: SwipeState, keyBounds: Rect, keyBack
     val screenMarginPx = with(density) { BubbleScreenMargin.toPx() }
     val keyWidthPx = keyWidth
     // Same look as the kana flick disc: a single choice is a round bubble, several form a capsule.
-    val minBodyWidthPx = bodyHeightPx
+    val minBodyWidthPx = if (ios18Teardrop && !isLongPressMode) maxOf(keyWidthPx * 1.52f, bodyHeightPx * 0.96f) else bodyHeightPx
     val shadowRadiusPx = with(density) { (if (isLongPressMode) 8.dp else 4.dp).toPx() } * bubbleScale
 
     val accentArgb = accentColor.toArgb()
@@ -347,6 +350,7 @@ internal fun measureSwipeBubble(swipeState: SwipeState, keyBounds: Rect, keyBack
         accentArgb = accentArgb,
         gapPx = gapPx,
         capsulePadPx = capsulePadPx,
+        ios18Teardrop = ios18Teardrop && !isLongPressMode,
     )
 }
 
@@ -369,6 +373,7 @@ internal fun paintSwipeBubble(canvas: android.graphics.Canvas, data: BubbleDrawD
         val bodyLeft = lerp(startCenter - startWidth / 2f, fullLeft, reveal)
         val bodyRight = lerp(startCenter + startWidth / 2f, fullRight, reveal)
         val radius = data.bodyHeightPx / 2f
+        val useIos18Teardrop = data.ios18Teardrop && !data.isLongPressMode && data.pointerHeightPx > data.gapPx + 1f
         bubbleFillPaint.color = fade(data.bgColor, alpha)
         if (data.isLongPressMode) {
             bubbleFillPaint.setShadowLayer(
@@ -377,24 +382,62 @@ internal fun paintSwipeBubble(canvas: android.graphics.Canvas, data: BubbleDrawD
                 data.shadowRadiusPx * 0.22f,
                 fade(android.graphics.Color.argb(0x46, 0, 0, 0), alpha),
             )
+        } else if (useIos18Teardrop) {
+            bubbleFillPaint.setShadowLayer(
+                data.shadowRadiusPx * 1.15f,
+                0f,
+                data.shadowRadiusPx * 0.32f,
+                fade(android.graphics.Color.argb(0x3A, 0, 0, 0), alpha),
+            )
         } else {
             bubbleFillPaint.setShadowLayer(data.shadowRadiusPx, 0f, 0f, fade(SHADOW_COLOR, alpha))
         }
-        canvas.drawRoundRect(bodyLeft, 0f, bodyRight, data.bodyHeightPx, radius, radius, bubbleFillPaint)
 
-        // 长按胶囊依靠键盘压暗遮罩与正上方实心高亮圆对齐锚点，不再画脱离的小三角；仅普通单键按压浮标保留指向尖角。
         val keyTop = data.bodyHeightPx + data.gapPx
-        if (!data.isLongPressMode && data.pointerHeightPx > data.gapPx + 1f) {
-            val keyCenter = data.pointerLeftInBox + data.keyWidthPx / 2f
-            val halfBase = minOf(data.keyWidthPx, data.pointerHeightPx - data.gapPx) * 0.16f
-            val depth = halfBase * 1.06f
+        if (useIos18Teardrop) {
+            val stemLeft = data.pointerLeftInBox
+            val stemRight = stemLeft + data.keyWidthPx
+            val stemBottom = data.bodyHeightPx + data.pointerHeightPx
+            val headW = (bodyRight - bodyLeft).coerceAtLeast(1f)
+            val stemW = (stemRight - stemLeft).coerceAtLeast(1f)
+            val topR = minOf(data.cornerRadiusPx * 1.1f, data.bodyHeightPx * 0.28f, headW * 0.35f)
+            val botR = minOf(data.cornerRadiusPx * 0.55f, stemW * 0.25f, (stemBottom - keyTop).coerceAtLeast(1f) * 0.35f)
+            val neckTopY = data.bodyHeightPx
+            val neckBotY = (keyTop + (stemBottom - keyTop) * 0.14f).coerceAtMost((stemBottom - botR).coerceAtLeast(neckTopY))
+            val midY = (neckTopY + neckBotY) * 0.5f
+            val neckStartY = (neckTopY - topR * 0.3f).coerceAtLeast(topR)
             bubblePath.rewind()
-            bubblePath.moveTo(keyCenter - halfBase, keyTop)
-            bubblePath.lineTo(keyCenter, keyTop + depth)
-            bubblePath.lineTo(keyCenter + halfBase, keyTop)
+            bubblePath.moveTo(bodyLeft + topR, 0f)
+            bubblePath.lineTo(bodyRight - topR, 0f)
+            bubblePath.quadTo(bodyRight, 0f, bodyRight, topR)
+            bubblePath.lineTo(bodyRight, neckStartY)
+            bubblePath.cubicTo(bodyRight, midY, stemRight, midY, stemRight, neckBotY)
+            bubblePath.lineTo(stemRight, stemBottom - botR)
+            bubblePath.quadTo(stemRight, stemBottom, stemRight - botR, stemBottom)
+            bubblePath.lineTo(stemLeft + botR, stemBottom)
+            bubblePath.quadTo(stemLeft, stemBottom, stemLeft, stemBottom - botR)
+            bubblePath.lineTo(stemLeft, neckBotY)
+            bubblePath.cubicTo(stemLeft, midY, bodyLeft, midY, bodyLeft, neckStartY)
+            bubblePath.lineTo(bodyLeft, topR)
+            bubblePath.quadTo(bodyLeft, 0f, bodyLeft + topR, 0f)
             bubblePath.close()
-            bubbleBgPaint.color = fade(withAlpha(data.accentArgb, 0x99), alpha)
-            canvas.drawPath(bubblePath, bubbleBgPaint)
+            canvas.drawPath(bubblePath, bubbleFillPaint)
+        } else {
+            canvas.drawRoundRect(bodyLeft, 0f, bodyRight, data.bodyHeightPx, radius, radius, bubbleFillPaint)
+
+            // 长按胶囊依靠键盘压暗遮罩与正上方实心高亮圆对齐锚点，不再画脱离的小三角；仅普通单键按压浮标保留指向尖角。
+            if (!data.isLongPressMode && data.pointerHeightPx > data.gapPx + 1f) {
+                val keyCenter = data.pointerLeftInBox + data.keyWidthPx / 2f
+                val halfBase = minOf(data.keyWidthPx, data.pointerHeightPx - data.gapPx) * 0.16f
+                val depth = halfBase * 1.06f
+                bubblePath.rewind()
+                bubblePath.moveTo(keyCenter - halfBase, keyTop)
+                bubblePath.lineTo(keyCenter, keyTop + depth)
+                bubblePath.lineTo(keyCenter + halfBase, keyTop)
+                bubblePath.close()
+                bubbleBgPaint.color = fade(withAlpha(data.accentArgb, 0x99), alpha)
+                canvas.drawPath(bubblePath, bubbleBgPaint)
+            }
         }
 
         if (data.isLongPressMode) {
@@ -459,10 +502,10 @@ internal fun paintSwipeBubble(canvas: android.graphics.Canvas, data: BubbleDrawD
             canvas.save()
             canvas.clipRect(bodyLeft, 0f, bodyRight, data.bodyHeightPx)
             bubbleTextPaint.color = fade(data.textColor, alpha)
-            bubbleTextPaint.textSize = data.selectedFontSizePx
+            bubbleTextPaint.textSize = if (useIos18Teardrop) data.selectedFontSizePx * 1.32f else data.selectedFontSizePx
             bubbleTextPaint.textAlign = Paint.Align.CENTER
             bubbleTextPaint.typeface = data.keyLabelTypeface
-            bubbleTextPaint.isFakeBoldText = true
+            bubbleTextPaint.isFakeBoldText = !useIos18Teardrop
             val textCenterX = fullLeft + data.pathBodyWidth / 2f
             val textY = data.bodyHeightPx / 2f - (bubbleTextPaint.fontMetrics.ascent + bubbleTextPaint.fontMetrics.descent) / 2f
             canvas.drawText(data.displayText, textCenterX, textY, bubbleTextPaint)

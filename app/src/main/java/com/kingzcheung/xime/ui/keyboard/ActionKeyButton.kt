@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 data class KeyboardKeyColors(val background: Color, val foreground: Color)
 val LocalEnterKeyColors = androidx.compose.runtime.staticCompositionLocalOf<KeyboardKeyColors?> { null }
@@ -37,7 +38,29 @@ fun ActionKeyButton(
     onLongClick: (() -> Unit)? = null,
 ) {
     val icon = actionKeyIcon(text)
-    val enter = if (text == "删除") LocalFunctionKeyColors.current else LocalEnterKeyColors.current
+    val ios18 = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val enter = when {
+        text == "删除" -> LocalFunctionKeyColors.current
+        ios18 && !isIos18PrimaryAction(text) -> LocalFunctionKeyColors.current
+        else -> LocalEnterKeyColors.current
+    }
+    if (ios18 && text != "删除") {
+        KeyButton(
+            text = text,
+            onClick = onClick,
+            backgroundColor = enter?.background ?: backgroundColor,
+            textColor = enter?.foreground ?: textColor,
+            modifier = modifier,
+            fontSize = 15.sp,
+            onPress = onPress,
+            onRelease = onRelease,
+            onLongClick = onLongClick,
+            shadowEnabled = shadowEnabled,
+            shadowElevation = shadowElevation,
+            shadowShapeRadius = shadowShapeRadius,
+        )
+        return
+    }
     IconKeyButton(icon = rememberVectorPainter(icon), onClick = onClick,
         backgroundColor = enter?.background ?: backgroundColor, iconColor = enter?.foreground ?: textColor, modifier = modifier,
         onPress = onPress, onRelease = onRelease, contentDescription = text,
@@ -46,6 +69,12 @@ fun ActionKeyButton(
         // 键缝动效：删除往里收；其余都是回车（发送、搜索、完成……），点一下整排往上扫。
         gapLight = if (text == "删除") GapLightKind.PULL else GapLightKind.SWEEP,
         onLongClick = onLongClick)
+}
+
+/** iOS 18 下高亮为蓝底白字的动作回车（普通「换行」保持功能键灰底）。 */
+internal fun isIos18PrimaryAction(text: String): Boolean = when (text) {
+    "发送", "搜索", "前往", "完成", "确定", "下一步", "下一个" -> true
+    else -> false
 }
 
 /**

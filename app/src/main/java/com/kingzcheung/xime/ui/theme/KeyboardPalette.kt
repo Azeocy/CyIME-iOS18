@@ -54,6 +54,52 @@ private fun visibleBackground(config: com.kingzcheung.xime.settings.BackgroundCo
 
 internal val LocalKeyboardPalette = staticCompositionLocalOf<KeyboardPalette?> { null }
 
+/** 是否启用 iOS 18 原生视觉细节（1dp 键底微阴影、水滴连接气泡、蓝底动作回车键）。 */
+internal val LocalIos18Style = staticCompositionLocalOf { false }
+
+/**
+ * iOS 18 原生键盘配色：
+ * - 浅色：经典 #D1D3D9 浅灰底、纯白字母键、#ACB0B9 功能键、#007AFF 蓝色动作键；
+ * - 深色：#1C1C1E 深灰底、#555558 字母键、#3A3A3C 功能键、#0A84FF 蓝色动作键。
+ */
+object Ios18Theme {
+    const val ID = "ios18_native"
+
+    fun create() = KeyboardColorScheme(
+        id = ID,
+        name = "iOS 18 原生",
+        specialKeyLight = Color(0xFFACB0B9),
+        specialKeyDark = Color(0xFF3A3A3C),
+        accentLight = Color(0xFF007AFF),
+        accentDark = Color(0xFF0A84FF),
+        primaryLight = Color(0xFF007AFF),
+        primaryDark = Color(0xFF0A84FF),
+        primaryContainerLight = Color(0xFFACB0B9),
+        primaryContainerDark = Color(0xFF3A3A3C),
+        surfaceLight = Color(0xFFD1D3D9),
+        surfaceDark = Color(0xFF1C1C1E),
+        keyboardBgLight = Color(0xFFD1D3D9),
+        keyboardBgDark = Color(0xFF1C1C1E),
+        keyBgLight = Color.White,
+        keyBgDark = Color(0xFF555558),
+        candidateBarBgLight = Color(0xFFD1D3D9),
+        candidateBarBgDark = Color(0xFF1C1C1E),
+        keyTextColorLight = Color.Black,
+        keyTextColorDark = Color.White,
+        candidateTextColorLight = Color(0xFF1C1C1E),
+        candidateTextColorDark = Color(0xFFE5E5EA),
+        candidateSelectedTextColorLight = Color(0xFF007AFF),
+        candidateSelectedTextColorDark = Color(0xFF0A84FF),
+        dividerColorLight = Color(0xFFB5B8C0),
+        dividerColorDark = Color(0xFF38383A),
+        useThemeColors = true,
+        enterKeyLight = Color(0xFF007AFF),
+        enterKeyDark = Color(0xFF0A84FF),
+        specialKeyTextColorLight = Color.Black,
+        specialKeyTextColorDark = Color.White,
+    )
+}
+
 /** 功能键使用带少量主题色的中性容器，避免直接把高饱和主色铺满深色键盘。 */
 internal fun softDarkKeyContainer(accent: Color): Color =
     lerp(Color(0xFF30343C), accent, 0.30f)

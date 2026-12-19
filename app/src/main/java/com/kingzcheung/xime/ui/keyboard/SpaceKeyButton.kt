@@ -129,9 +129,10 @@ fun SpaceKeyButton(
     var swipeUpProgress by remember { mutableFloatStateOf(0f) }
     var swipeUpArmed by remember { mutableStateOf(false) }
     val frostedGlass = settings.frostedGlass
-    val shadow = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled) {
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val shadow = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled, ios18Style) {
         if (shadowEnabled && !frostedGlass.enabled) Modifier.drawBehind {
-            drawRoundRect(crispShadowColor(backgroundColor), topLeft = Offset(0f, shadowElevation.toPx()),
+            drawRoundRect(crispShadowColor(backgroundColor, ios18Style), topLeft = Offset(0f, shadowElevation.toPx()),
                 size = size, cornerRadius = CornerRadius(KeyShapes.current.radius(shadowShapeRadius).toPx()))
         } else Modifier
     }
@@ -492,6 +493,18 @@ fun SpaceKeyButton(
             }
         } else if (cursorActive) {
             SpaceCursorHint(textColor, maxWidth.value, maxHeight.value, density.fontScale, !settings.hideFunctionKeyHints)
+        } else if (ios18Style) {
+            val spaceLabel = if (actions.englishLetters) "space" else "空格"
+            Text(
+                text = spaceLabel,
+                color = textColor,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
+                maxLines = 1,
+                softWrap = false,
+                fontFamily = AppFonts.keyFontFamily,
+                modifier = Modifier.semantics { contentDescription = "空格" },
+            )
         } else if (SpaceLanguageFlash.alwaysShowsName(settings.spaceNameFade) &&
             SpaceLanguageFlash.isLanguageName(displayName) && labelSize >= 8f) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

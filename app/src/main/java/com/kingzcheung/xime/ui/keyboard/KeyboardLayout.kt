@@ -397,8 +397,14 @@ fun KeyboardLayout(
     )
     val specialKeyTextColor = if (uiState.isDarkTheme) Color.White
         else KeyboardThemes.getSpecialKeyTextColor(uiState.themeId, false)
-    val bubbleBgColor = if (uiState.isDarkTheme) themeScheme.specialKeyDark
+    val ios18Style = uiState.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID
+    val bubbleBgColor = if (ios18Style) keyBackgroundColor
+        else if (uiState.isDarkTheme) themeScheme.specialKeyDark
         else themeScheme.specialKeyLight
+    val enterKeyBgColor = KeyboardThemes.getEnterKeyColor(uiState.themeId, uiState.isDarkTheme)
+    val enterKeyFgColor = if (ios18Style && (0.299f * enterKeyBgColor.red + 0.587f * enterKeyBgColor.green + 0.114f * enterKeyBgColor.blue) < 0.5f) {
+        Color.White
+    } else specialKeyTextColor
     val kbShadow = KeysConfigHelper.getKeyboardShadow()
     val kbKey = KeysConfigHelper.getKeyboardKeyConfig()
     val shadowEnabled = kbShadow.enabled
@@ -707,7 +713,8 @@ fun KeyboardLayout(
         LocalLetterDragClaimKeys provides (if (keyboardInk != null) KEYBOARD_HANDWRITING_CLAIM_KEYS
             else com.kingzcheung.xime.glide.GlideTracker.MIN_SPAN_KEYS),
         LocalKeyCornerRadius provides kbKey.cornerRadius.dp,
-        LocalEnterKeyColors provides KeyboardKeyColors(KeyboardThemes.getEnterKeyColor(uiState.themeId, uiState.isDarkTheme), specialKeyTextColor),
+        com.kingzcheung.xime.ui.theme.LocalIos18Style provides ios18Style,
+        LocalEnterKeyColors provides KeyboardKeyColors(enterKeyBgColor, enterKeyFgColor),
         LocalFunctionKeyColors provides KeyboardKeyColors(specialKeyBackgroundColor, specialKeyTextColor),
         LocalKeyVisualPadding provides PaddingValues(
             horizontal = kbKey.spacingFor("qwerty").first?.dp ?: 2.dp,
@@ -1278,6 +1285,65 @@ fun KeyboardLayout(
                             .fillMaxWidth()
                             .weight(1f),
                     ) {
+                        if (ios18Style && !splitKeyboard && !zhuyin && !honeycomb && !fourteenKey && !(isVoiceMode && !isVoiceSticky)) {
+                            // iOS 18 原生四键底排：123 | 表情 | 空格 | 搜索/换行/发送
+                            KeyButton(
+                                text = "123",
+                                fontSize = 15.sp,
+                                onClick = { onKeyPress("number") },
+                                onPress = { onKeyPressDown?.invoke("mode_change") },
+                                backgroundColor = specialKeyBackgroundColor,
+                                textColor = specialKeyTextColor,
+                                modifier = Modifier.weight(1.25f).testTag("ios18-123-key"),
+                                shadowEnabled = shadowEnabled,
+                                shadowElevation = shadowElevation,
+                                shadowShapeRadius = shadowShapeRadius,
+                            )
+                            IconKeyButton(
+                                icon = rememberVectorPainter(androidx.compose.material.icons.Icons.Default.EmojiEmotions),
+                                onClick = { onKeyPress("emoji") },
+                                onPress = { onKeyPressDown?.invoke("emoji") },
+                                backgroundColor = specialKeyBackgroundColor,
+                                iconColor = specialKeyTextColor,
+                                contentDescription = "表情",
+                                modifier = Modifier.weight(1.25f).testTag("ios18-emoji-key"),
+                                shadowEnabled = shadowEnabled,
+                                shadowElevation = shadowElevation,
+                                shadowShapeRadius = shadowShapeRadius,
+                            )
+                            SpaceKey(
+                                schemaName = schemaName,
+                                isAsciiMode = isAsciiMode,
+                                isSttEnabled = isSttEnabled,
+                                isVoiceMode = isVoiceMode,
+                                voiceSticky = isVoiceSticky,
+                                keyBackgroundColor = keyBackgroundColor,
+                                keyTextColor = keyTextColor,
+                                shadowEnabled = shadowEnabled,
+                                shadowElevation = shadowElevation,
+                                shadowShapeRadius = shadowShapeRadius,
+                                modifier = Modifier.weight(5.0f),
+                                onKeyPress = onKeyPress,
+                                onKeyPressDown = onKeyPressDown,
+                                onKeyRelease = onKeyRelease,
+                                onVoiceModeChange = onVoiceModeChange,
+                            )
+                            ActionKeyButton(
+                                text = heldEnterText(enterKeyText, shiftSlideTargets.ctrlFaces, shiftMode == ShiftMode.HELD),
+                                onClick = { onKeyPress("enter") },
+                                backgroundColor = specialKeyBackgroundColor,
+                                textColor = specialKeyTextColor,
+                                modifier = Modifier.weight(2.5f).testTag("qwerty-enter-key"),
+                                onPress = { onKeyPressDown?.invoke("enter") },
+                                onRelease = { onKeyRelease?.invoke("enter") },
+                                shadowEnabled = shadowEnabled,
+                                shadowElevation = shadowElevation,
+                                shadowShapeRadius = shadowShapeRadius,
+                                onLongClick = enterLongPressNewline(enterKeyText) {
+                                    onGestureAction(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND)
+                                },
+                            )
+                        } else {
                         if (isVoiceMode && !isVoiceSticky) {
                             DummyKeyButton(
                                 backgroundColor = specialKeyBackgroundColor.copy(alpha = 0.5f),
@@ -1693,6 +1759,7 @@ fun KeyboardLayout(
                                 onLongClick = enterLongPressNewline(enterKeyText) { if (!shiftSlideTargets.ctrlEnter()) shiftEnter() },
                             )
                         }
+                        }
                     }
                 }
 
@@ -2071,11 +2138,12 @@ internal fun ShiftCapsKeyButton(
     var bounds by remember { mutableStateOf(Rect.Zero) }
 
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled) {
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled, ios18Style) {
         if (shadowEnabled && !frostedGlass.enabled) {
             val offsetPx = with(density) { shadowElevation.toPx() }
             val cornerPx = with(density) { KeyShapes.current.radius(shadowShapeRadius).toPx() }
-            val color = crispShadowColor(backgroundColor)
+            val color = crispShadowColor(backgroundColor, ios18Style)
             Modifier.drawBehind {
                 drawRoundRect(
                     color = color,

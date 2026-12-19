@@ -1,0 +1,99 @@
+package com.kingzcheung.xime.ui.keyboard
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Typeface
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.ui.theme.Ios18Theme
+import com.kingzcheung.xime.ui.theme.KeyboardThemes
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class Ios18StyleTest {
+    @Test
+    fun ios18ThemeRegisteredAndHasAuthenticPalette() {
+        val scheme = KeyboardThemes.getThemeById(Ios18Theme.ID)
+        assertEquals(Ios18Theme.ID, scheme.id)
+        assertEquals(Color(0xFFD1D3D9), scheme.keyboardBgLight)
+        assertEquals(Color.White, scheme.keyBgLight)
+        assertEquals(Color(0xFFACB0B9), scheme.specialKeyLight)
+        assertEquals(Color(0xFF007AFF), scheme.enterKeyLight)
+        assertEquals(Color(0xFF1C1C1E), scheme.keyboardBgDark)
+        assertEquals(Color(0xFF555558), scheme.keyBgDark)
+        assertEquals(Color(0xFF3A3A3C), scheme.specialKeyDark)
+        assertEquals(Color(0xFF0A84FF), scheme.enterKeyDark)
+    }
+
+    @Test
+    fun ios18PrimaryActionsHighlightBlueWhileNewlineStaysGray() {
+        assertTrue(isIos18PrimaryAction("发送"))
+        assertTrue(isIos18PrimaryAction("搜索"))
+        assertTrue(isIos18PrimaryAction("前往"))
+        assertTrue(isIos18PrimaryAction("完成"))
+        assertFalse(isIos18PrimaryAction("换行"))
+        assertFalse(isIos18PrimaryAction("回车"))
+    }
+
+    @Test
+    fun ios18NumberSymbolPageMatchesScreenshotLayout() {
+        assertEquals(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), Ios18SymbolPages.ROW1_DIGITS)
+        assertEquals(10, Ios18SymbolPages.ROW2_ZH.size)
+        assertEquals("¥", Ios18SymbolPages.ROW2_ZH[6])
+        assertEquals(listOf("。", "，", "、", "？", "！", "."), Ios18SymbolPages.ROW3_ZH)
+        assertEquals(10, Ios18SymbolPages.PAGE2_ROW1_ZH.size)
+        assertEquals(10, Ios18SymbolPages.PAGE2_ROW2_ZH.size)
+    }
+
+    @Test
+    fun ios18ShadowUsesDarkBottomLipForBothLightAndDarkKeys() {
+        val lightShadow = crispShadowColor(Color.White, ios18 = true)
+        val darkShadow = crispShadowColor(Color(0xFF555558), ios18 = true)
+        assertEquals(0f, lightShadow.red, 0.001f)
+        assertTrue(lightShadow.alpha >= 0.25f)
+        assertEquals(0f, darkShadow.red, 0.001f)
+        assertTrue(darkShadow.alpha >= 0.40f)
+    }
+
+    @Test
+    fun ios18TeardropBubbleRendersAcrossEdgeAndMiddleKeys() {
+        val canvas = Canvas(Bitmap.createBitmap(1200, 700, Bitmap.Config.ARGB_8888))
+        val density = Density(3f)
+        val keyboardWidth = 1080f
+        val keyWidth = 96f
+        val keyHeight = 132f
+        val positions = listOf("q" to 9f, "g" to 492f, "p" to 975f)
+        for ((letter, left) in positions) {
+            val bounds = Rect(left, 360f, left + keyWidth, 360f + keyHeight)
+            val data = measureSwipeBubble(
+                swipeState = SwipeState(isPressed = true, pressedText = letter),
+                keyBounds = bounds,
+                keyBackgroundColor = Color.White,
+                keyTextColor = Color.Black,
+                accentColor = Color(0xFF007AFF),
+                keyWidth = keyWidth,
+                keyboardWidth = keyboardWidth,
+                density = density,
+                referenceHeightDp = 56f,
+                keyLabelTypeface = Typeface.DEFAULT,
+                ios18Teardrop = true,
+            )
+            assertNotNull(data)
+            assertTrue(data!!.ios18Teardrop)
+            paintSwipeBubble(canvas, data)
+            paintSwipeBubble(canvas, data.copy(alpha = 0.5f))
+        }
+    }
+}
