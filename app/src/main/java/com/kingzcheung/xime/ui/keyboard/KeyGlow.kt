@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -123,17 +124,21 @@ internal fun Modifier.keyGlow(
     }
     val penWrites by rememberUpdatedState(LocalPenWritesOnKeyboard.current)
     val observed = this.pointerInput(glowEnabled, motionEnabled) {
-        awaitEachGesture {
-            // 只旁观 DOWN，因此同一帧内按下/松开也不会丢失动画；不干扰拂动和长按。
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (down.isConsumed || (penWrites && down.type.isPen())) return@awaitEachGesture
-            pressLight()
-            // Watch (never consume) until every pointer is up, then let the held colour fade.
-            do {
+        awaitPointerEventScope {
+            var activeDown = false
+            while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.changes.any { it.id == down.id && it.isConsumed }) break
-            } while (event.changes.any { it.pressed })
-            releaseLight()
+                // 每次新手指按下（含双指快速连打同一个键的交叠按下）都立即触发新一次按键动效，不等上一指完全抬起。
+                val freshDown = event.changes.any { it.changedToDown() && !it.isConsumed && !(penWrites && it.type.isPen()) }
+                if (freshDown) {
+                    activeDown = true
+                    pressLight()
+                }
+                if (activeDown && event.changes.none { it.pressed && !it.isConsumed }) {
+                    activeDown = false
+                    releaseLight()
+                }
+            }
         }
     }
     // 滑到哪个键按哪个键：手指滑到这个键上就像按下一样亮，滑走就淡出；起手的键手指一滑走就淡出，
@@ -258,7 +263,9 @@ private val capScales = floatArrayOf(1f, .952f, .852f, .752f, .686f, .667f, .743
 internal fun keyGlowScale(t: Float): Float {
     val ms = t.coerceIn(0f, 1f) * 500f
     if (ms >= capTimes.last()) return 1f
-    val i = (0 until capTimes.lastIndex).first { ms < capTimes[it + 1] }
+    var i = 0
+    val lastSeg = capTimes.lastIndex - 1
+    while (i < lastSeg && ms >= capTimes[i + 1]) i++
     val span = capTimes[i + 1] - capTimes[i]
     val x = (ms - capTimes[i]) / span
     fun slope(j: Int): Float = if (j == 0 || j == capTimes.lastIndex) 0f else

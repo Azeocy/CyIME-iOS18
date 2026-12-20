@@ -387,25 +387,6 @@ fun AboutContent(
                     subtitle = "查看或导出本机运行与崩溃日志",
                     onClick = onNavigateToLogViewer
                 )
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 56.dp),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
-                AboutSettingsRow(
-                    icon = Icons.TwoTone.Description,
-                    title = "使用文档",
-                    subtitle = "查看在线功能说明与常见问题",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/blob/main/docs/usage.md") },
-                    trailing = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                )
                 if (BuildConfig.DEBUG) {
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 56.dp),
@@ -455,24 +436,6 @@ fun AboutContent(
                     subtitle = "上游项目、词库方案与社区贡献致谢",
                     onClick = onNavigateToCredits
                 )
-                if (!BuildConfig.ELDER) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 56.dp),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    )
-                    SettingsToggleItem(
-                        icon = Icons.TwoTone.EmojiEmotions,
-                        title = "启用开屏广告",
-                        subtitle = "",
-                        checked = launchAdEgg,
-                        onCheckedChange = { enabled ->
-                            launchAdEgg = enabled
-                            SettingsPreferences.setLaunchAdEggEnabled(context, enabled)
-                            if (enabled) LaunchAdEgg.preview()
-                        }
-                    )
-                }
             }
             
             // 设备信息

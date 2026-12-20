@@ -125,7 +125,7 @@ private fun LayoutDisplayPage(
             if (page == null) item {
                 SettingsSection(title = "各布局", content = {
                     val japanese = com.kingzcheung.xime.settings.LanguagePreferences.japaneseOn(context)
-                    LayoutInputCategory.entries.forEachIndexed { index, category ->
+                    listOf(LayoutInputCategory.Qwerty, LayoutInputCategory.Nine).forEachIndexed { index, category ->
                         if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SettingsItem(category.icon, category.title, category.description(japanese),
                             onClick = { onOpenLayout(category.route) }, showArrow = true)
@@ -137,22 +137,6 @@ private fun LayoutDisplayPage(
             }
             if (page == null) item {
                 SettingsSection(title = "布局与符号", content = {
-                    SettingsItem(Icons.TwoTone.DashboardCustomize, "布局管理", "选择切换栏里的布局，编辑自定义布局",
-                        onClick = { context.startActivity(android.content.Intent(context, com.kingzcheung.xime.CustomLayoutActivity::class.java)) },
-                        showArrow = true)
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    var perOrientation by remember {
-                        mutableStateOf(com.kingzcheung.xime.settings.OrientationLayouts.isEnabled(context))
-                    }
-                    SettingsToggleItem(Icons.TwoTone.ScreenRotation, "横竖屏分开记布局",
-                        "横屏、竖屏和折叠屏的两块屏各用各的布局",
-                        checked = perOrientation, onCheckedChange = {
-                            perOrientation = it; com.kingzcheung.xime.settings.OrientationLayouts.setEnabled(context, it)
-                        })
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    SettingsItem(Icons.TwoTone.EmojiSymbols, KEY_EDITOR_TITLE, "每个键的符号和滑动动作（26 键、九键）、角标输入与反转方向、侧栏和数字行",
-                        onClick = { openKeyEditor(context) }, showArrow = true)
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     var punctuationCandidate by remember {
                         mutableStateOf(SettingsPreferences.isPunctuationCommitsCandidateEnabled(context))
                     }
@@ -193,47 +177,6 @@ private fun LayoutDisplayPage(
                 })
             }
             if (page == null) item {
-                SettingsSection(title = "分体与键宽", content = {
-                    val split = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().splitKeyboardEnabled
-                    SettingsToggleItem(SplitKeyboardIcon, "分体键盘",
-                        "26 键和 14 键分成左右两半，九键分成数字和字母两半；竖屏不分，折叠屏展开时可以分",
-                        checked = split, onCheckedChange = { SettingsPreferences.setSplitKeyboardEnabled(context, it) })
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    val rightG = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().splitRightG
-                    SettingsToggleItem(Icons.TwoTone.Keyboard, "右半边也放 G 键",
-                        "分体时右半边也有一个 G 键",
-                        checked = rightG, onCheckedChange = { SettingsPreferences.setSplitRightGEnabled(context, it) },
-                        lockMessage = if (split) null else "打开上面的「分体键盘」后可用")
-                    if (split) SplitRightGLegend(rightG)
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    val filled = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().fillBlankAreas
-                    SettingsToggleItem(Icons.TwoTone.FormatColorFill, "填满留空处",
-                        "用键盘背景填满分体中缝和两侧空白",
-                        checked = filled, onCheckedChange = { SettingsPreferences.setKeyboardBlankFilled(context, it) })
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    val wideKeys = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().wideKeys
-                    SettingsToggleItem(Icons.TwoTone.Straighten, "加宽按键",
-                        "缩小边距和键缝，按键更宽",
-                        checked = wideKeys, onCheckedChange = { SettingsPreferences.setWideKeysEnabled(context, it) })
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    val evenMerged = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences().evenMergedKeys
-                    SettingsToggleItem(Icons.TwoTone.ViewWeek, "合并键均匀排布",
-                        "14 键等合并键布局里，各键宽度更均匀",
-                        checked = evenMerged, onCheckedChange = { SettingsPreferences.setEvenMergedKeysEnabled(context, it) },
-                        // 分体按 26 键中线拆左右，均匀排布在分体时不起作用：置灰并说明，不让它看着开着却没用。
-                        lockMessage = if (split) "关闭「分体键盘」后可用" else null)
-                    if (!split) EvenMergedKeysLegend(evenMerged)
-                    // 注音键盘两种排法（#271/#272、注音用户 11-26，同 Gboard「交错排列的注音键盘」开关）：只在开了注音时显示。
-                    if (remember(context) { com.kingzcheung.xime.settings.SchemaManager.isSchemaEnabled(context, "cyime_zhuyin") }) {
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                        val input = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
-                        SettingsToggleItem(Icons.TwoTone.ViewWeek, "注音键盘对齐排列",
-                            "注音键上下对齐，ㄦ 和删除键放到最下面一排；关掉是大千的交错排法",
-                            checked = input.zhuyinAligned, onCheckedChange = { input.copy(zhuyinAligned = it).save(context) })
-                    }
-                })
-            }
-            if (page == null) item {
                 SettingsSection(title = "尺寸与位置", content = {
                     SettingsItem(Icons.TwoTone.AspectRatio, keyboardPanelTitle(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.RESIZE),
                         "高度、宽度、悬浮、透明度",
@@ -241,10 +184,6 @@ private fun LayoutDisplayPage(
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     SettingsItem(Icons.TwoTone.VerticalAlignBottom, "底部留白校准", "调整键盘底排的高度",
                         onClick = { openPage("bottom_gap") }, showArrow = true)
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    SettingsItem(Icons.TwoTone.Reorder, keyboardPanelTitle(com.kingzcheung.xime.keyboard.KeyboardPanelLaunch.Panel.ARRANGE),
-                        "工具栏和菜单里放什么、怎么排",
-                        onClick = { onOpenLayout(SettingsRoutes.ToolbarArrange) }, showArrow = true)
                 })
             }
             if (page == null) item {
@@ -310,16 +249,6 @@ private fun LayoutDisplayPage(
                             }
                         )
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    // 数字位置（11-22 群里有人要，默认 1 2 3 在上不变）：两张小键盘图点选，见 NumberPadOrderChoice.kt。
-                    NumberPadOrderChoice()
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    // 数字键盘左栏（用户 11-09）：进「按键符号 → 数字侧栏」改字、加减格子、调顺序。
-                    SettingsItem(Icons.TwoTone.EmojiSymbols, "左栏符号",
-                        "数字键盘左侧一列的符号",
-                        onClick = { com.kingzcheung.xime.ui.keyboard.openSideSymbolEditor(context,
-                            com.kingzcheung.xime.ui.keyboard.SideSymbolTarget.NUMBER) },
-                        showArrow = true, searchKey = "数字键盘左栏符号")
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     // 数字行（默认关）：点开关打开，点这一行进「按键符号 → 数字行」改键和顺序。
                     val numberRowPrefs = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()

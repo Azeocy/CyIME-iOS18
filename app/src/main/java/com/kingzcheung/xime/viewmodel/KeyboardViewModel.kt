@@ -540,6 +540,7 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
 
     fun beginShiftHold() = shiftState.beginHold()
     fun endShiftHold(): Boolean = shiftState.endHold()
+    fun endShiftHoldAndApplyTap(action: String): Boolean = shiftState.endHoldAndApplyTap(action)
 
     fun singleTapShift() {
         shiftState.singleTap()

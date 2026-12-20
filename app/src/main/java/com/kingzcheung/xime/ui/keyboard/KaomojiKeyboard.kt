@@ -39,6 +39,7 @@ internal fun KaomojiKeyboard(onSelect: (String) -> Unit, modifier: Modifier = Mo
     onCategoryFeedback: (() -> Unit)? = null,
     picked: ArrayDeque<String> = remember { ArrayDeque() },
     onAddPersonalKaomoji: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var recent by remember { mutableStateOf(RecentUsageStore.get(context, RecentUsageStore.KEY_RECENT_KAOMOJI)) }
@@ -78,6 +79,16 @@ internal fun KaomojiKeyboard(onSelect: (String) -> Unit, modifier: Modifier = Mo
     Column(modifier.fillMaxSize()) {
         // 分类栏在上面，同表情（他 12-13：从上面打开的面板，操作在上面）。
         ExpressionPanelBar(textColor, Modifier.weight(1f)) {
+            if (com.kingzcheung.xime.ui.theme.LocalIos18Style.current && onBack != null) {
+                Ios18ExpressionBackPill(
+                    textColor = textColor,
+                    accentColor = accentColor,
+                    onClick = {
+                        onCategoryFeedback?.invoke()
+                        onBack()
+                    },
+                )
+            }
             LazyRow(Modifier.weight(1f).wheelPages(pager).testTag("kaomoji-categories"), state = tabs,
                 horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
                 item {

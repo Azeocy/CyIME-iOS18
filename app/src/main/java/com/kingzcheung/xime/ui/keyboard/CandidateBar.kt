@@ -765,11 +765,15 @@ fun CandidateBar(
                 // 同上：点在「<」和第一个候选之间算点候选，不算取消输入（#274）；后面是候选行时放进拉动区。
                 if (pullLeadingGap == 0.dp) Spacer(Modifier.width(4.dp).fillMaxHeight().candidateGapTaps())
             }
-            val hideIos18IdleToolbar = com.kingzcheung.xime.ui.theme.LocalIos18Style.current &&
+            val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+            val hideIos18IdleToolbar = ios18Style &&
                 state is CandidateBarState.Idle &&
-                page !is KeyboardPage.Overlay &&
                 !(page is KeyboardPage.Main && page.type == MainType.HANDWRITING)
-            if (showLeftIcon && !hideIos18IdleToolbar) {
+            val hideIos18LeadingButton = hideIos18IdleToolbar &&
+                (page !is KeyboardPage.Overlay ||
+                    page.route is OverlayRoute.Emoji ||
+                    page.route is OverlayRoute.SchemaList)
+            if (showLeftIcon && !hideIos18LeadingButton) {
                 when (state) {
                     is CandidateBarState.Idle -> {
                         val panelHasToolbarBack = page is KeyboardPage.Overlay &&

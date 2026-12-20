@@ -17,6 +17,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -100,7 +101,7 @@ fun EmojiKeyboardLayout(
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 if (faces) KaomojiKeyboard(onEmojiSelect, textColor = textColor, accentColor = accentColor,
                     onCategoryFeedback = onHapticFeedback, picked = pickedKaomoji,
-                    onAddPersonalKaomoji = onAddPersonalKaomoji)
+                    onAddPersonalKaomoji = onAddPersonalKaomoji, onBack = onBack)
                 else EmojiContent(onEmojiSelect, onImageEmojiSelect, backgroundColor, textColor,
                     accentColor, onHapticFeedback, onOpenSearch, onBack)
             }
@@ -239,6 +240,16 @@ private fun EmojiContent(
         // 分类栏在上面（他 12-13）：表情从上面工具栏打开，操作就放上面；从下面键打开的符号、数字面板栏在下面。
         // 12-05 合入时照符号面板挪到了底部，改回来。栏高占 1/4，和右列第一个键（删除）对齐。
         ExpressionPanelBar(textColor, Modifier.weight(1f)) {
+            if (com.kingzcheung.xime.ui.theme.LocalIos18Style.current) {
+                Ios18ExpressionBackPill(
+                    textColor = textColor,
+                    accentColor = accentColor,
+                    onClick = {
+                        onHapticFeedback?.invoke()
+                        onBack()
+                    },
+                )
+            }
             ExpressionIconAction(if (returnAfterPick) Icons.Filled.LockOpen else Icons.Filled.Lock,
                 if (returnAfterPick) "选完 Emoji 回打字键盘" else "锁定在表情页",
                 if (returnAfterPick) accentColor else textColor, Modifier.testTag("emoji-lock")) {
@@ -479,5 +490,45 @@ fun PluginEmojiButton(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+/** iOS 18 表情/颜文字面板内置返回胶囊：顶栏保持极简无工具栏，一键流畅退回打字键盘。 */
+@Composable
+internal fun Ios18ExpressionBackPill(
+    textColor: Color,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = PanelCategoryHeight)
+            .clip(RoundedCornerShape(10.dp))
+            .background(accentColor.copy(alpha = 0.16f))
+            .testTag("ios18-emoji-back")
+            .semantics {
+                role = Role.Button
+                contentDescription = "返回键盘"
+            }
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = "返回",
+            color = accentColor,
+            fontSize = 12.5.sp,
+            lineHeight = 16.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }

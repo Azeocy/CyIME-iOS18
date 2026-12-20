@@ -1113,7 +1113,6 @@ fun IconKeyButton(
     onLongClick: (() -> Unit)? = null,
 ) {
     var keyDown by remember { mutableStateOf(false) }
-    val isPressed = LocalKeyboardInputPreferences.current.keyHighlightEnabled && keyDown
     val currentOnClick by rememberUpdatedState(onClick)
     val currentOnPress by rememberUpdatedState(onPress)
     val currentOnRelease by rememberUpdatedState(keyReleaseOrShared(onRelease, onPress != null))
@@ -1178,17 +1177,8 @@ fun IconKeyButton(
             .padding(scaledKeyVisualPadding())
             .keyGlow(Modifier.then(shadowModifier)
             .clip(keyClipShape)
-            .background(if (ios18Style && !frostedGlass.enabled && isPressed) {
-                ios18PressedDarkerColor(backgroundColor)
-            } else frostedKeyColor(
-                backgroundColor, iconColor, frostedGlass,
-                legacyStateColor = if (isPressed) darkenColor(backgroundColor, 0.1f)
-                else if (isHighlighted) darkenColor(backgroundColor, 0.2f)
-                else backgroundColor,
-                pressed = isPressed, highlighted = isHighlighted,
-                opacityScale = glassFunctionKeyScale(backgroundColor),
-                functionDepth = glassFunctionKeyDepth(backgroundColor),
-            )), materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED, gapLight = gapLight,
+            .pressableKeyFill(backgroundColor, iconColor, isHighlighted, ios18Darken = ios18Style) { keyDown },
+                materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED, gapLight = gapLight,
                 gapLightTrigger = gapLightTrigger),
         contentAlignment = Alignment.Center
     ) {

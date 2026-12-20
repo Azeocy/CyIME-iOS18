@@ -10,8 +10,16 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.SettingsPreferences
+import com.kingzcheung.xime.ui.settings.liquidDragStretch
+import com.kingzcheung.xime.ui.settings.liquidPillIndexForOffset
 import com.kingzcheung.xime.ui.theme.Ios18Theme
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
+import com.kingzcheung.xime.viewmodel.KeyboardShiftState
+import com.kingzcheung.xime.viewmodel.ShiftMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -139,5 +147,91 @@ class Ios18StyleTest {
             assertEquals(bg.alpha, pressed.alpha, 0.001f)
             assertTrue("Expected $pressed to be darker than $bg", pressed.luminance() < bg.luminance())
         }
+    }
+
+    @Test
+    fun rapidRepeatedSameKeyTapsAlwaysRetriggerBubbleAnimation() {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val controller = SwipeBubbleController(scope, showPressBubble = true)
+            var notifications = 0
+            controller.onPreviewChanged = { _, _ -> notifications++ }
+            val bounds = Rect(100f, 300f, 196f, 432f)
+            val press = SwipeState(isPressed = true, pressedText = "a")
+
+            // Tap 1 down & up (linger timer pending)
+            controller.update(press, bounds)
+            assertEquals(1L, controller.pressGeneration)
+            assertEquals(1, notifications)
+            controller.update(SwipeState(), bounds)
+
+            // Rapid Tap 2 down on exact same key during linger window
+            controller.update(press, bounds)
+            assertEquals(2L, controller.pressGeneration)
+            assertEquals(2, notifications)
+            controller.update(SwipeState(), bounds)
+
+            // Rapid Tap 3 down on exact same key during linger window
+            controller.update(press, bounds)
+            assertEquals(3L, controller.pressGeneration)
+            assertEquals(3, notifications)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun pressBubblePopScaleAnimatesWithCrispOvershootAndSettlesAtOne() {
+        val (sx0, sy0) = pressBubblePopScale(0f)
+        val (sxMid, syMid) = pressBubblePopScale(0.58f)
+        val (sx1, sy1) = pressBubblePopScale(1f)
+        assertTrue(sx0 < 1f && sy0 < 1f)
+        assertTrue(sxMid > 1f && syMid > 1f)
+        assertEquals(1f, sx1, 0.0001f)
+        assertEquals(1f, sy1, 0.0001f)
+    }
+
+    @Test
+    fun shiftEndHoldAndApplyTapTransitionsAtomicallyWithoutBounce() {
+        val shift = KeyboardShiftState()
+        assertEquals(ShiftMode.OFF, shift.mode.value)
+
+        // Tap 1: OFF -> HELD -> SINGLE atomically
+        shift.beginHold()
+        assertEquals(ShiftMode.HELD, shift.mode.value)
+        assertFalse(shift.endHoldAndApplyTap("shift_single"))
+        assertEquals(ShiftMode.SINGLE, shift.mode.value)
+
+        // Rapid double tap: SINGLE -> HELD -> CAPS atomically
+        shift.beginHold()
+        assertFalse(shift.endHoldAndApplyTap("shift_caps"))
+        assertEquals(ShiftMode.CAPS, shift.mode.value)
+
+        // Tap 3: CAPS -> HELD -> OFF atomically
+        shift.beginHold()
+        assertFalse(shift.endHoldAndApplyTap("shift_single"))
+        assertEquals(ShiftMode.OFF, shift.mode.value)
+
+        // Hold + type letter suppresses tap
+        shift.beginHold()
+        shift.onCharacterTyped()
+        assertTrue(shift.endHoldAndApplyTap("shift_single"))
+        assertEquals(ShiftMode.OFF, shift.mode.value)
+    }
+
+    @Test
+    fun liquidGlassBottomPillMathTracksTabsAndStretchesSmoothly() {
+        assertEquals(0f, liquidPillIndexForOffset(50f, 400f, 4), 0.001f)
+        assertEquals(1.5f, liquidPillIndexForOffset(200f, 400f, 4), 0.001f)
+        assertEquals(3f, liquidPillIndexForOffset(350f, 400f, 4), 0.001f)
+        assertTrue(liquidPillIndexForOffset(-40f, 400f, 4) < 0f)
+        assertTrue(liquidPillIndexForOffset(440f, 400f, 4) > 3f)
+
+        val (restX, restY) = liquidDragStretch(0f, dragging = false)
+        assertEquals(1f, restX, 0.001f)
+        assertEquals(1f, restY, 0.001f)
+        val (dragX, dragY) = liquidDragStretch(8f, dragging = true)
+        assertTrue(dragX > 1.08f)
+        assertTrue(dragY > 0.99f)
     }
 }

@@ -18,9 +18,9 @@
     <string name="action_clear">Clear</string>
     <string name="section_input">Input</string>
     <string name="item_languages_title">Languages and input methods</string>
-    <string name="item_languages_summary">Languages, full and double pinyin, 9-key, 14-key, Wubi, fuzzy pinyin</string>
+    <string name="item_languages_summary">Full pinyin, double pinyin, 9-key and fuzzy pinyin</string>
     <string name="item_layouts_title">Keyboard layouts</string>
-    <string name="item_layouts_summary">26-key, T9 and 14-key, custom layouts, key symbols, split keyboard</string>
+    <string name="item_layouts_summary">26-key, 9-key, Enter to send and keyboard size</string>
     <string name="item_gestures_title">Keys and gestures</string>
     <string name="item_gestures_summary">Corner symbols, delete key, long-press space, moving the cursor</string>
     <string name="item_hardware_title">Physical keyboard</string>
@@ -46,7 +46,7 @@
     <string name="item_handwriting_summary">Recognize on pause, formula marks, handwriting models</string>
     <string name="section_system">System</string>
     <string name="item_clipboard_title">Clipboard</string>
-    <string name="item_clipboard_summary">Panel display, history, auto-copy verification codes, sync with your PC</string>
+    <string name="item_clipboard_summary">History, groups and verification code auto-extract</string>
     <string name="item_extensions_title">Extensions</string>
     <string name="item_extensions_summary">Input methods, models and plugins: download, installed, import</string>
     <string name="item_backup_title">Backup and restore</string>

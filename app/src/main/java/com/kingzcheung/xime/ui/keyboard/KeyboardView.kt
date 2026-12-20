@@ -6,6 +6,7 @@ import com.kingzcheung.xime.service.reselectRange
 import com.kingzcheung.xime.service.shownCode
 import com.kingzcheung.xime.service.isSingleCharacter
 import androidx.compose.ui.zIndex
+import com.kingzcheung.xime.ui.theme.cyLayoutMorph
 
 import androidx.compose.ui.draw.drawWithContent
 import com.kingzcheung.xime.util.InputLatencyTrace
@@ -74,7 +75,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
@@ -1893,9 +1896,11 @@ fun KeyboardView(
                 }
             }
             // 按住 Shift（屏幕键、物理键或九键长按“下一项”）时有英文的候选中英对调，此时点选上屏英文。
-            val shiftModeNow by viewModel.shiftMode.collectAsStateWithLifecycle()
-            val glossSwap = glossChinese &&
-                CandidateGlossary.swapHeld(shiftModeNow == com.kingzcheung.xime.viewmodel.ShiftMode.HELD)
+            // 仅订阅是否处于 HELD，避免连点 Shift（OFF/SINGLE/CAPS）时重复触发候选栏重组。
+            val shiftHeldNow by remember(viewModel) {
+                viewModel.shiftMode.map { it == com.kingzcheung.xime.viewmodel.ShiftMode.HELD }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = false)
+            val glossSwap = glossChinese && CandidateGlossary.swapHeld(shiftHeldNow)
             val candidateBarState = remember(
                 cs.candidates, cs.candidateComments, cs.inputText, cs.preeditText, cs.isComposing,
                 cs.associationCandidates, cs.pendingEnglishText, cs.englishFirstCompletionPending, cs.isShowingRecentClipboard, cs.hasNextPage, cs.hasExpandedExtras,
@@ -2715,9 +2720,14 @@ fun KeyboardView(
                 else -> null
             }
             Column(Modifier.clipboardUnderlaySize(clipboardPanel, state.keyboardHeightDp).fillMaxSize()
-                .then(if (state.themeId == com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID ||
-                    state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID) Modifier
-                    else Modifier.cySwapFadeIn(underlaySwapKey, instantKey = listOf(state.isAsciiMode, state.inputProfile.language)))
+                .then(when (state.themeId) {
+                    com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID -> Modifier
+                    com.kingzcheung.xime.ui.theme.Ios18Theme.ID -> Modifier.cyLayoutMorph(
+                        layoutKey = state.inputProfile.layout,
+                        enabled = underlyingPage is KeyboardPage.Main && !symbolPageShown,
+                    )
+                    else -> Modifier.cySwapFadeIn(underlaySwapKey, instantKey = listOf(state.isAsciiMode, state.inputProfile.language))
+                })
                 // 展开候选页和按键是同一格、同样大（剪贴板拉高、全屏手写除外）：按它的进度在本层坐标里挖，铺满时整层不画，不靠量出来的窗口位置。
                 .excludeRevealedKeyboardPanels(panelsSeeKeyboardBackground, candidateReveal, overlayReveal,
                     covering = candidateReveal.takeIf { clipboardPanel == null && !state.handwritingExpanded }).then(

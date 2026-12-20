@@ -87,8 +87,8 @@ data class BubbleDrawData(
     val ios18Teardrop: Boolean = false,
 )
 
-/** 按压气泡抬起后的滞留时长：随抬起瞬间消失看不清键位提示（主流输入法约 50~80ms），取中值。 */
-private const val PRESS_BUBBLE_RELEASE_DELAY_MS = 60L
+/** 按压气泡抬起后的滞留时长：兼顾清晰提示与快速连点回弹节奏。 */
+private const val PRESS_BUBBLE_RELEASE_DELAY_MS = 42L
 
 /**
  * 各布局共享的气泡状态持有器。
@@ -110,12 +110,15 @@ class SwipeBubbleController(
     private var releaseJob: Job? = null
     private var overlappingPress = false
     internal var onPreviewChanged: ((SwipeState, Rect) -> Unit)? = null
+    /** 单调递增的按压代数：同一键在滞留或淡出期内再次按下时依然递进，确保每次连点都触发新弹窗动效。 */
+    internal var pressGeneration: Long = 0L
+        private set
     /** 这次清空是按键气泡松手停留走完（可以淡出），不是拂动、关开关这类要立即清掉的。 */
     internal var clearedAfterRelease = false
         private set
 
-    private fun publish(value: SwipeState, bounds: Rect = keyBounds) {
-        if (state == value && keyBounds == bounds) return
+    private fun publish(value: SwipeState, bounds: Rect = keyBounds, forceNotify: Boolean = false) {
+        if (!forceNotify && state == value && keyBounds == bounds) return
         state = value
         keyBounds = bounds
         onPreviewChanged?.invoke(value, bounds)
@@ -159,6 +162,7 @@ class SwipeBubbleController(
         if (newState.isPressed && state.isPressed && bounds != keyBounds && releaseJob == null)
             overlappingPress = true
         if (!gestureActive) overlappingPress = false
+        val hadPendingRelease = releaseJob != null
         releaseJob?.cancel()
         releaseJob = null
         val prev = state
@@ -174,7 +178,11 @@ class SwipeBubbleController(
             }
             return
         }
-        publish(newState, bounds)
+        val freshPlainPress = newState.isPressed && !newState.isSwiping && !newState.isLongPress &&
+            newState.keyFlick == null && !newState.pressedText.isNullOrEmpty() &&
+            (hadPendingRelease || !prev.isPressed || bounds != keyBounds || newState.pressedText != prev.pressedText)
+        if (freshPlainPress) pressGeneration++
+        publish(newState, bounds, forceNotify = freshPlainPress)
     }
 }
 

@@ -144,3 +144,35 @@ fun Modifier.cySwapFadeIn(
         translationY = if (slideDp > 0.dp) (1f - p) * slideDp.toPx() else 0f
     }
 }
+
+/**
+ * 26 键与九键互切时的顺滑弹簧形变过渡（仅在 [layoutKey] 变化且 [enabled] 为 true 时触发）：
+ * - 避免 123/符号页切换闪屏（切换 123 时 layoutKey 不变，零延迟零闪烁）；
+ * - 切 26 键 ↔ 九键时用轻微缩放（0.965 -> 1.0）+ 高起步淡入（0.86 -> 1.0）柔和衔接，无黑屏闪烁。
+ */
+@Composable
+fun Modifier.cyLayoutMorph(
+    layoutKey: Any?,
+    enabled: Boolean = true,
+): Modifier {
+    val first = remember { booleanArrayOf(true) }
+    val progress = remember(layoutKey) {
+        val instant = !enabled || first[0]
+        first[0] = false
+        Animatable(if (instant) 1f else 0f)
+    }
+    LaunchedEffect(progress) {
+        if (progress.value < 1f) {
+            progress.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 560f))
+        }
+    }
+    return graphicsLayer {
+        val p = progress.value
+        if (p < 1f) {
+            val scale = 0.965f + 0.035f * p
+            scaleX = scale
+            scaleY = scale
+            alpha = 0.86f + 0.14f * p
+        }
+    }
+}

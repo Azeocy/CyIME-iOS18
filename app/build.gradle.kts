@@ -127,8 +127,8 @@ android {
         // 按发布批次定号：兼容修复升 PATCH，兼容功能升 MINOR 并归零 PATCH。
         // 不兼容变更升 MAJOR；日常编辑不逐次升号。完整规则见 docs/packaging.md。
         // versionCode 是独立递增的交付序号；同批普通版与内置版共用。
-        versionCode = 2
-        versionName = "0.0.2"
+        versionCode = 4
+        versionName = "0.0.4"
 
 
         // Isolated Compose rendering on a local x86 emulator; ordinary device tests keep the full app.
@@ -192,6 +192,15 @@ android {
             // 本地有正式密钥时沿用它，debug/release 都能覆盖原应用，避免卸载丢数据。
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
+            }
+            // 传入 -PminifyDebug=true 时启用 R8 裁剪未使用的巨量调试 DEX 与冗余资源，大幅减小安装包与本机占用。
+            if (providers.gradleProperty("minifyDebug").orNull == "true") {
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(
+                    getDefaultProguardFile("proguard-android-optimize.txt"),
+                    "proguard-rules.pro"
+                )
             }
         }
         release {

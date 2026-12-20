@@ -1,19 +1,37 @@
 package com.kingzcheung.xime.ui.menubar
 
 import android.content.Intent
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -23,10 +41,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.settings.*
 import com.kingzcheung.xime.ui.common.wheelScroll
 import com.kingzcheung.xime.ui.keyboard.keyboardPanelBackground
@@ -34,11 +54,15 @@ import com.kingzcheung.xime.ui.keyboard.keyboardPhysicalMetrics
 import com.kingzcheung.xime.ui.keyboard.CALIBRATED_QWERTY_PITCH_MM
 import com.kingzcheung.xime.ui.settings.ChoiceRowSpacing
 import com.kingzcheung.xime.ui.settings.LayoutPreviewChoices
+import com.kingzcheung.xime.ui.settings.MiniatureKeyboard
 import com.kingzcheung.xime.ui.settings.ProfileChoiceRow
 import com.kingzcheung.xime.ui.settings.chosenFill
 import com.kingzcheung.xime.ui.settings.idleBorderAlpha
+import com.kingzcheung.xime.ui.settings.isNearBlack
 import com.kingzcheung.xime.ui.theme.liquidGlassEdge
 import com.kingzcheung.xime.viewmodel.SchemaSwitchUiState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Language stays unchanged; layout/encoding selectors expose installed combinations. */
 @Composable
@@ -66,10 +90,14 @@ fun SchemaListView(
         .filter { it.profile.mode == InputMode.KEYBOARD }
     val current = all.firstOrNull { it.schemaId == currentSchemaId }
     var layoutId by remember(currentSchemaId, current?.profile) { mutableStateOf(current?.profile?.layout?.id) }
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
     // 方案一行和设置页同一个来源、同一个函数：只列当前布局能打字的方案；别的布局才有的方案（注音、笔画）从布局一行进。
     val switchable = (schemas + availableSchemas).map { it.schemaId }.toSet()
-    val installed by produceState<Pair<List<SchemaInfo>, List<String>>?>(null, listInstalled) {
-        if (listInstalled) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val ios18HasBothInMemory = ios18Style &&
+        all.any { it.profile.layout.id == InputLayout.QWERTY.id } &&
+        all.any { it.profile.layout.id == InputLayout.T9.id }
+    val installed by produceState<Pair<List<SchemaInfo>, List<String>>?>(null, listInstalled, ios18HasBothInMemory) {
+        if (listInstalled && !ios18HasBothInMemory) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             SchemaManager.discoverSchemas(context).map { it.toSchemaInfo() } to SchemaManager.getEnabledSchemas(context)
         }
     }
@@ -88,6 +116,34 @@ fun SchemaListView(
                 android.widget.Toast.LENGTH_LONG).show()
         }
         onClose()
+    }
+    if (ios18Style) {
+        val pickEntry: (String) -> SchemaInfo? = { id ->
+            val currentLangMatch = current?.let {
+                InputProfileSelection.switchLayout(poolEntries, it, id, pool)?.entry
+            }
+            currentLangMatch?.takeIf { it.profile.layout.id == id }
+                ?: pool.firstOrNull { it.profile.language == InputLanguage.CHINESE && it.profile.layout.id == id }
+                ?: pool.firstOrNull { it.profile.layout.id == id }
+        }
+        Ios18AnimatedLayoutSwitcher(
+            selectedId = layoutId,
+            backgroundColor = backgroundColor,
+            cardColor = keyBgColor,
+            contentColor = keyTextColor,
+            accentColor = accentColor,
+            language = current?.profile?.language ?: InputLanguage.CHINESE,
+            onSelect = { id ->
+                layoutId = id
+                pickEntry(id)?.let { entry ->
+                    LetterLayouts.selectFor(context, entry, id)
+                    if (entry.schemaId in switchable) onSelectLayout(entry.schemaId) else enableOff(entry)
+                } ?: onClose()
+            },
+            onClose = onClose,
+            modifier = modifier,
+        )
+        return
     }
     BoxWithConstraints(modifier.fillMaxWidth().keyboardPanelBackground(backgroundColor).testTag("input-profile-panel")) {
     val density = LocalDensity.current
@@ -266,6 +322,204 @@ private fun SchemaSwitchRow(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * iOS 18 长按地球仪专属 26 键 / 九键液态玻璃切换器：
+ * - 零磁盘扫描卡顿；
+ * - 两张玻璃预览卡片错峰弹簧入场 + 按压缩放反馈 + 流光选中边框 + 轻柔切换交接。
+ */
+@Composable
+private fun Ios18AnimatedLayoutSwitcher(
+    selectedId: String?,
+    backgroundColor: Color,
+    cardColor: Color,
+    contentColor: Color,
+    accentColor: Color,
+    language: InputLanguage,
+    onSelect: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    var activeId by remember(selectedId) { mutableStateOf(selectedId ?: InputLayout.QWERTY.id) }
+    var switching by remember { mutableStateOf(false) }
+    val dark = backgroundColor.luminance() < 0.5f
+    val layouts = remember { listOf(InputLayout.QWERTY, InputLayout.T9) }
+    val qwertyRows = remember(language) { KeysConfigHelper.previewKeyRows(InputLayout.QWERTY, language) }
+    val t9Rows = remember { listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ")) }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .keyboardPanelBackground(backgroundColor)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClose,
+            )
+            .testTag("input-profile-panel"),
+        contentAlignment = Alignment.Center,
+    ) {
+        val cardHeight = if (constraints.hasBoundedHeight) (maxHeight * 0.66f).coerceIn(106.dp, 148.dp) else 124.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .testTag("profile-layout-list"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                layouts.forEachIndexed { index, layout ->
+                    val chosen = activeId == layout.id
+                    val enterProgress = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) {
+                        if (index > 0) delay(36L * index)
+                        enterProgress.animateTo(
+                            1f,
+                            spring(dampingRatio = 0.72f, stiffness = 460f),
+                        )
+                    }
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val pressScale by animateFloatAsState(
+                        targetValue = if (pressed) 0.95f else if (chosen) 1.015f else 0.99f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 620f),
+                        label = "ios18LayoutCardScale",
+                    )
+                    val borderBrush = remember(chosen, dark, accentColor) {
+                        if (chosen) {
+                            Brush.linearGradient(
+                                listOf(
+                                    accentColor.copy(alpha = 0.95f),
+                                    accentColor.copy(alpha = 0.45f),
+                                    accentColor.copy(alpha = 0.85f),
+                                ),
+                            )
+                        } else {
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (dark) 0.28f else 0.85f),
+                                    Color.White.copy(alpha = if (dark) 0.06f else 0.25f),
+                                    Color.White.copy(alpha = if (dark) 0.16f else 0.55f),
+                                ),
+                            )
+                        }
+                    }
+                    val surfaceColor by animateColorAsState(
+                        targetValue = when {
+                            chosen -> accentColor.copy(alpha = if (dark) 0.16f else 0.12f)
+                            dark -> cardColor.copy(alpha = 0.72f)
+                            else -> cardColor.copy(alpha = 0.92f)
+                        },
+                        animationSpec = tween(160),
+                        label = "ios18LayoutCardFill",
+                    )
+                    val checkScale by animateFloatAsState(
+                        targetValue = if (chosen) 1f else 0f,
+                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 560f),
+                        label = "ios18LayoutCheckScale",
+                    )
+                    val shape = RoundedCornerShape(20.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(cardHeight)
+                            .graphicsLayer {
+                                val e = enterProgress.value
+                                val s = (0.88f + 0.12f * e) * pressScale
+                                scaleX = s
+                                scaleY = s
+                                alpha = e.coerceIn(0f, 1f)
+                                translationY = (1f - e) * 16.dp.toPx()
+                            }
+                            .clip(shape)
+                            .background(surfaceColor)
+                            .border(if (chosen) 1.5.dp else 0.9.dp, borderBrush, shape)
+                            .testTag("panel-layout:${layout.id}")
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                role = Role.RadioButton,
+                            ) {
+                                if (switching) return@clickable
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                if (layout.id == activeId) {
+                                    onClose()
+                                } else {
+                                    switching = true
+                                    activeId = layout.id
+                                    scope.launch {
+                                        delay(90L)
+                                        onSelect(layout.id)
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MiniatureKeyboard(
+                                    rows = if (layout == InputLayout.QWERTY) qwertyRows else t9Rows,
+                                    letterLayout = layout == InputLayout.QWERTY,
+                                    contentColor = if (chosen) accentColor else contentColor,
+                                    modifier = Modifier.testTag("layout-preview:${layout.id}"),
+                                    fillKeys = !cardColor.isNearBlack(),
+                                )
+                                if (checkScale > 0.01f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(20.dp)
+                                            .graphicsLayer {
+                                                scaleX = checkScale
+                                                scaleY = checkScale
+                                                alpha = checkScale
+                                            }
+                                            .clip(CircleShape)
+                                            .background(accentColor),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = "已选中",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = layout.displayName,
+                                color = if (chosen) accentColor else contentColor,
+                                fontSize = 14.sp,
+                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }

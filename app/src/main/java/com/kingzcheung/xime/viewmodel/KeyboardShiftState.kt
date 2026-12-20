@@ -40,6 +40,26 @@ internal class KeyboardShiftState {
         return used
     }
 
+    /**
+     * 原子完成「松开按住 + 点按切换」：直接一步从 HELD 落到目标态（SINGLE / CAPS / OFF），
+     * 避免先回退 beforeHold 再切目标态引发两次全键盘重组，消除连点 Shift 卡顿。
+     */
+    fun endHoldAndApplyTap(action: String): Boolean {
+        val used = usedWhileHeld
+        usedWhileHeld = false
+        val base = if (_mode.value == ShiftMode.HELD) beforeHold else _mode.value
+        if (used) {
+            _mode.value = if (base == ShiftMode.SINGLE) ShiftMode.OFF else base
+            return true
+        }
+        _mode.value = when (action) {
+            "shift_caps" -> if (base == ShiftMode.CAPS) ShiftMode.OFF else ShiftMode.CAPS
+            "shift", "shift_single" -> if (base == ShiftMode.OFF) ShiftMode.SINGLE else ShiftMode.OFF
+            else -> base
+        }
+        return false
+    }
+
     fun singleTap() {
         _mode.value = if (_mode.value == ShiftMode.OFF) ShiftMode.SINGLE else ShiftMode.OFF
     }

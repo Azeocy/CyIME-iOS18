@@ -13,6 +13,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -54,7 +56,9 @@ internal fun PressBubbleLayer(controller: SwipeBubbleController, background: Col
     val scope = rememberCoroutineScope()
     DisposableEffect(controller, layer, rotation, density, referenceHeight, keyboardWidth, effectiveBackground, text, accent, typeface, ios18Style) {
         var fadeJob: Job? = null
+        var popJob: Job? = null
         var generation = 0
+        var lastPressGeneration = -1L
         val draw: (SwipeState, Rect) -> Unit = { state, bounds ->
             val data = if (state.isPlainPress()) measureSwipeBubble(state, bounds, effectiveBackground, text,
                 accent, bounds.width, keyboardWidth, density, referenceHeight, keyLabelTypeface = typeface,
@@ -63,29 +67,71 @@ internal fun PressBubbleLayer(controller: SwipeBubbleController, background: Col
             fadeJob = null
             val current = ++generation
             if (data == null && controller.clearedAfterRelease && layer.isShowing) {
-                // 松手停留结束后淡出（[CyMotion.EXIT_FAST]），不是一下没了；淡出中按下别的键直接换成新气泡。
+                popJob?.cancel()
+                popJob = null
+                // 松手停留结束后淡出（[CyMotion.EXIT_FAST]），不是一下没了；淡出中按下别的键或同一键直接换成新气泡。
                 fadeJob = scope.launch {
                     try {
-                        animate(1f, 0f, animationSpec = CyMotion.exit(CyMotion.EXIT_FAST)) { value, _ -> layer.fade(value) }
+                        animate(1f, 0f, animationSpec = CyMotion.exit(PRESS_BUBBLE_FADE_MS)) { value, _ -> layer.fade(value) }
                     } finally {
                         // 被新按键打断时新气泡已经画上，不能把它清掉。
                         if (current == generation) layer.show(null, rotation)
                     }
                 }
+            } else if (data != null) {
+                val isFreshPress = controller.pressGeneration != lastPressGeneration
+                lastPressGeneration = controller.pressGeneration
+                popJob?.cancel()
+                popJob = null
+                layer.show(data, rotation, popProgress = if (isFreshPress) 0f else 1f, forceRedraw = isFreshPress)
+                if (isFreshPress) {
+                    popJob = scope.launch {
+                        animate(0f, 1f, animationSpec = tween(PRESS_BUBBLE_POP_MS, easing = FastOutSlowInEasing)) { value, _ ->
+                            if (current == generation) layer.pop(value)
+                        }
+                    }
+                }
             } else {
-                layer.show(data, rotation)
+                popJob?.cancel()
+                popJob = null
+                layer.show(null, rotation)
             }
         }
         controller.onPreviewChanged = draw
         draw(controller.state, controller.keyBounds)
         onDispose {
             fadeJob?.cancel()
+            popJob?.cancel()
             controller.onPreviewChanged = null
         }
     }
     Spacer(Modifier.onGloballyPositioned { coordinates ->
         layer.anchorTo(coordinates.parentLayoutCoordinates ?: coordinates)
     }.semantics { if (controller.state.isPlainPress()) testTag = "key-choice-popup" })
+}
+
+private const val PRESS_BUBBLE_POP_MS = 80
+private const val PRESS_BUBBLE_FADE_MS = 72
+
+/**
+ * 按压弹窗轻弹缩放曲线（锚定在键帽底边中点）：
+ * 0 -> 0.58 快速弹起到轻微过冲（1.03x），0.58 -> 1.0 平顺回落至 1.0x，
+ * 确保快速连按同一个键时每一次敲击都有清晰、干净、不脱节的弹起反馈。
+ */
+internal fun pressBubblePopScale(progress: Float): Pair<Float, Float> {
+    val p = progress.coerceIn(0f, 1f)
+    if (p >= 1f) return 1f to 1f
+    val overshoot = if (p < 0.58f) {
+        val t = p / 0.58f
+        val eased = 1f - (1f - t) * (1f - t)
+        eased * 1.035f
+    } else {
+        val t = (p - 0.58f) / 0.42f
+        1.035f - 0.035f * t * t * (3f - 2f * t)
+    }
+    val sx = 0.92f + 0.08f * overshoot
+    val sy = 0.84f + 0.16f * overshoot
+    return sx to sy
 }
 
 private fun SwipeState.isPlainPress() =
@@ -101,6 +147,7 @@ private class PressBubbleDrawable(private val host: View, private val composeVie
     private var preview: BubbleDrawData? = null
     private var drawing: BubbleDrawData? = null
     private var fadeAlpha = 1f
+    private var popProgress = 1f
 
     val isShowing get() = preview != null
 
@@ -125,12 +172,21 @@ private class PressBubbleDrawable(private val host: View, private val composeVie
         return Offset(composeLocation[0] - location[0] + inRoot.x, composeLocation[1] - location[1] + inRoot.y)
     }
 
-    fun show(data: BubbleDrawData?, angle: Float) {
-        if (preview == data && rotation == angle && fadeAlpha == 1f) return
+    fun show(data: BubbleDrawData?, angle: Float, popProgress: Float = 1f, forceRedraw: Boolean = false) {
+        val clampedPop = popProgress.coerceIn(0f, 1f)
+        if (!forceRedraw && preview == data && rotation == angle && fadeAlpha == 1f && this.popProgress == clampedPop) return
         preview = data
         rotation = angle
         fadeAlpha = 1f
+        this.popProgress = clampedPop
         place()
+    }
+
+    /** 每次新按下时的轻弹进度：只重画这一块画布，不重组键盘。 */
+    fun pop(progress: Float) {
+        if (preview == null) return
+        popProgress = progress.coerceIn(0f, 1f)
+        invalidateSelf()
     }
 
     /** 松手后的淡出：只改这一块的透明度重画，不动位置。 */
@@ -148,7 +204,7 @@ private class PressBubbleDrawable(private val host: View, private val composeVie
             setBounds(0, 0, 0, 0)
             return
         }
-        val shadow = ceil(data.shadowRadiusPx)
+        val shadow = ceil(data.shadowRadiusPx) + 6f
         area.set(data.boxLeft - shadow, data.boxTop - shadow,
             data.boxLeft + maxOf(data.pathBodyLeft + data.pathBodyWidth, data.pointerLeftInBox + data.keyWidthPx) + shadow,
             data.boxTop + data.bodyHeightPx + data.pointerHeightPx + shadow)
@@ -168,6 +224,12 @@ private class PressBubbleDrawable(private val host: View, private val composeVie
         val data = drawing ?: return
         canvas.withSave {
             canvas.concat(transform)
+            if (popProgress < 1f) {
+                val (sx, sy) = pressBubblePopScale(popProgress)
+                val pivotX = data.boxLeft + data.pointerLeftInBox + data.keyWidthPx * 0.5f
+                val pivotY = data.boxTop + data.bodyHeightPx + data.pointerHeightPx
+                canvas.scale(sx, sy, pivotX, pivotY)
+            }
             paintSwipeBubble(canvas, if (fadeAlpha < 1f) data.copy(alpha = fadeAlpha) else data)
         }
     }
