@@ -133,6 +133,7 @@ internal fun Ios18NumberSymbolLayout(
         CompositionLocalProvider(
             LocalKeyCornerRadius provides keyCornerRadius,
             LocalKeyboardPunctuation provides null,
+            LocalIos18PressDarken provides true,
             LocalKeyVisualPadding provides PaddingValues(
                 horizontal = resolvedSpacingX ?: 2.dp,
                 vertical = resolvedSpacingY ?: 2.dp,
@@ -172,7 +173,7 @@ internal fun Ios18NumberSymbolLayout(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    // 第 1 排：10 个等宽键
+                    // 第 1 排：10 个等宽键（数字/符号为全高字形，略微收敛字号以匹配 26 键小写字母视觉体量）
                     Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         row1.forEach { sym ->
                             val label = Ios18SymbolPages.displayLabel(sym)
@@ -182,7 +183,7 @@ internal fun Ios18NumberSymbolLayout(
                                 backgroundColor = keyBackgroundColor,
                                 textColor = keyTextColor,
                                 modifier = Modifier.weight(1f).testTag("ios18-sym:$sym"),
-                                fontSize = KeyboardKeyMetrics.LabelSize,
+                                fontSize = if (secondaryPage) 15.5.sp else 16.5.sp,
                                 onPress = { onKeyPressDown?.invoke(sym) },
                                 onSwipeStateChange = ::reportPress,
                                 shadowEnabled = shadowEnabled,
@@ -202,7 +203,7 @@ internal fun Ios18NumberSymbolLayout(
                                 backgroundColor = keyBackgroundColor,
                                 textColor = keyTextColor,
                                 modifier = Modifier.weight(1f).testTag("ios18-sym:$sym"),
-                                fontSize = KeyboardKeyMetrics.LabelSize,
+                                fontSize = 15.5.sp,
                                 onPress = { onKeyPressDown?.invoke(sym) },
                                 onSwipeStateChange = ::reportPress,
                                 shadowEnabled = shadowEnabled,
@@ -219,7 +220,7 @@ internal fun Ios18NumberSymbolLayout(
                             onClick = { secondaryPage = !secondaryPage },
                             backgroundColor = specialKeyBackgroundColor,
                             textColor = specialKeyTextColor,
-                            fontSize = 15.sp,
+                            fontSize = 14.5.sp,
                             modifier = Modifier.weight(1.5f).testTag("ios18-sym-page-toggle"),
                             onPress = { onKeyPressDown?.invoke("mode_change") },
                             shadowEnabled = shadowEnabled,
@@ -235,7 +236,7 @@ internal fun Ios18NumberSymbolLayout(
                                     backgroundColor = keyBackgroundColor,
                                     textColor = keyTextColor,
                                     modifier = Modifier.weight(1f).testTag("ios18-sym:$sym"),
-                                    fontSize = KeyboardKeyMetrics.LabelSize,
+                                    fontSize = 16.5.sp,
                                     onPress = { onKeyPressDown?.invoke(sym) },
                                     onSwipeStateChange = ::reportPress,
                                     shadowEnabled = shadowEnabled,
@@ -277,7 +278,7 @@ internal fun Ios18NumberSymbolLayout(
                             onClick = { onKeyPress("abc") },
                             backgroundColor = specialKeyBackgroundColor,
                             textColor = specialKeyTextColor,
-                            fontSize = 15.sp,
+                            fontSize = 14.5.sp,
                             modifier = Modifier.weight(1.25f).testTag("ios18-sym-return")
                                 .semantics { contentDescription = "返回键盘" },
                             onPress = { onKeyPressDown?.invoke("abc") },

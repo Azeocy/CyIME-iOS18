@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Typeface
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kingzcheung.xime.settings.SettingsPreferences
@@ -121,5 +122,22 @@ class Ios18StyleTest {
         SettingsPreferences.applyIos18ForkDefaults(context)
         assertEquals(SettingsPreferences.INPUT_TEXT_INPUT_BOX, SettingsPreferences.getInputTextLocation(context))
         assertTrue(SettingsPreferences.isEnterSendsEnabled(context))
+    }
+
+    @Test
+    fun ios18PressedDarkerColorStrictlyDarkensLightDarkAndBlueKeys() {
+        val samples = listOf(
+            Color.White,
+            Color(0xFFACB0B9),
+            Color(0xFF007AFF),
+            Color(0xFF555558),
+            Color(0xFF3A3A3C),
+            Color(0xFF0A84FF),
+        )
+        for (bg in samples) {
+            val pressed = ios18PressedDarkerColor(bg)
+            assertEquals(bg.alpha, pressed.alpha, 0.001f)
+            assertTrue("Expected $pressed to be darker than $bg", pressed.luminance() < bg.luminance())
+        }
     }
 }

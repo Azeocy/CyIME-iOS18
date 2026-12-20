@@ -223,7 +223,7 @@ fun KeyButton(
             .padding(scaledKeyVisualPadding())
             .keyGlow(Modifier.then(shadowModifier)
             .clip(keyClipShape)
-            .pressableKeyFill(backgroundColor, textColor, isHighlighted, directFill) { ownPressed || externalPressed },
+            .pressableKeyFill(backgroundColor, textColor, isHighlighted, directFill, ios18Darken = ios18Style) { ownPressed || externalPressed },
                 // 键缝动效的长按进度：这个键有长按动作才画。
                 gapLightHoldMillis = keyActions.longPressDelayMillis(
                     androidx.compose.ui.platform.LocalViewConfiguration.current.longPressTimeoutMillis)),
@@ -1178,7 +1178,9 @@ fun IconKeyButton(
             .padding(scaledKeyVisualPadding())
             .keyGlow(Modifier.then(shadowModifier)
             .clip(keyClipShape)
-            .background(frostedKeyColor(
+            .background(if (ios18Style && !frostedGlass.enabled && isPressed) {
+                ios18PressedDarkerColor(backgroundColor)
+            } else frostedKeyColor(
                 backgroundColor, iconColor, frostedGlass,
                 legacyStateColor = if (isPressed) darkenColor(backgroundColor, 0.1f)
                 else if (isHighlighted) darkenColor(backgroundColor, 0.2f)
@@ -1313,7 +1315,9 @@ fun SwipeableIconKeyButton(
     // 预览从原提示所在一侧移入（上方 = 原上滑动作），颜色按该动作取，与手指方向无关。
     val feedback = flickPreview?.let { if (it.fromTop) upFeedback else downFeedback }
         ?: KeyFlickFeedback.NORMAL
-    val baseFill = frostedKeyColor(backgroundColor, iconColor, frostedGlass,
+    val baseFill = if (ios18Style && !frostedGlass.enabled && isPressed) {
+        ios18PressedDarkerColor(backgroundColor)
+    } else frostedKeyColor(backgroundColor, iconColor, frostedGlass,
         legacyStateColor = if (isPressed) darkenColor(backgroundColor, .2f)
             else if (isHighlighted) backgroundColor.copy(alpha = .8f) else backgroundColor,
         pressed = isPressed, highlighted = isHighlighted,
@@ -1363,7 +1367,7 @@ fun SwipeableIconKeyButton(
             .keyGlow(Modifier.then(if (honeycombEdge != null) Modifier else shadowModifier)
             .clip(keyClipShape)
             .background(feedbackColors.background)
-            .keyHeldHighlight(isPressed && feedback == KeyFlickFeedback.NORMAL), materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED,
+            .keyHeldHighlight(!ios18Style && isPressed && feedback == KeyFlickFeedback.NORMAL), materialLevel = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED,
                 glowVisibility = if (feedback == KeyFlickFeedback.NORMAL) 1f else 1f - (flickPreview?.progress ?: 0f),
                 gapLight = gapLight)
             .then(if (honeycombEdge != null) Modifier.honeycombLabelArea(half = true) else Modifier),

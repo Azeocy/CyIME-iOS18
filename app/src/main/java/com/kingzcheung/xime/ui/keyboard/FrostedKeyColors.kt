@@ -9,6 +9,20 @@ import com.kingzcheung.xime.settings.FrostedGlassConfig
 /** 按下时键面向文字色靠拢的比例（所有键型共用）。 */
 internal const val PRESSED_KEY_TINT = 0.14f
 
+/** 仅在 iOS 18 的 9 键与 123/#+= 符号页开启 SwipeableKeyButton 按压加深（26 键字母键保持原样）。 */
+internal val LocalIos18PressDarken = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** iOS 18 按压变深色：在当前键面底色基础上自然加深一档（浅色白键、浅灰功能键、蓝底动作键与深色键帽均明显变深）。 */
+internal fun ios18PressedDarkerColor(background: Color): Color {
+    val lum = background.luminance()
+    val factor = when {
+        lum > 0.7f -> 0.18f
+        lum > 0.15f -> 0.25f
+        else -> 0.36f
+    }
+    return lerp(background, Color.Black.copy(alpha = background.alpha), factor)
+}
+
 /** Only the keycap fill is translucent; labels and icons keep their theme colors. */
 internal fun frostedKeyColor(
     background: Color,

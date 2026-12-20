@@ -348,7 +348,8 @@ private fun T9KeyboardSwipeOverlay(
     CompositionLocalProvider(LocalKeyCornerRadius provides keyCornerRadius, LocalLongPressMenuKeyboard provides longPressMenuKeyboard,
         LocalT9GlideKeys provides glideKeys,
         LocalT9KeyNeighbors provides t9KeyNeighbors,
-        LocalKeyGapLight provides gapLight) {
+        LocalKeyGapLight provides gapLight,
+        LocalIos18PressDarken provides true) {
     Box(
         modifier = modifier
             // 键位与轨迹原点同用键盘卡片坐标：旋转的悬浮键盘滑行落在手指下的键（未旋转时与 boundsInRoot 相同）。
@@ -1319,13 +1320,18 @@ internal fun T9CandidateItem(
     val currentOnPress by rememberUpdatedState(onPress)
     // 和字母键一样松手也给「按键抬起震动」（用户 11-23：九键抬起震动无效）。
     val currentOnRelease by rememberUpdatedState(keyReleaseOrShared(null, onPress != null))
+    val ios18Rail = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val railGlass = LocalKeyboardInputPreferences.current.frostedGlass
     BoxWithConstraints(
         modifier = modifier.then(gamepadTarget(GamepadTargetKind.RAIL))
             .fillMaxWidth()
-            .background(if (isPressed) frostedKeyColor(
-                backgroundColor, textColor, LocalKeyboardInputPreferences.current.frostedGlass,
-                legacyStateColor = backgroundColor.copy(alpha = 0.7f), pressed = true,
-            ) else Color.Transparent)
+            .background(if (isPressed) {
+                if (ios18Rail && !railGlass.enabled) ios18PressedDarkerColor(backgroundColor)
+                else frostedKeyColor(
+                    backgroundColor, textColor, railGlass,
+                    legacyStateColor = backgroundColor.copy(alpha = 0.7f), pressed = true,
+                )
+            } else Color.Transparent)
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     keyDown = true
@@ -1542,7 +1548,9 @@ internal fun ResetKey(
             .padding(scaledKeyVisualPadding())
             .keyGlow(Modifier.then(shadowModifier)
             .clip(shape)
-            .background(frostedKeyColor(
+            .background(if (ios18Style && !frostedGlass.enabled && isPressed) {
+                ios18PressedDarkerColor(backgroundColor)
+            } else frostedKeyColor(
                 backgroundColor, textColor, frostedGlass,
                 legacyStateColor = if (isPressed) backgroundColor.copy(alpha = 0.7f) else backgroundColor,
                 pressed = isPressed,

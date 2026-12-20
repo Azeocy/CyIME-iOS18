@@ -42,6 +42,7 @@ internal fun Modifier.pressableKeyFill(
     foreground: Color,
     highlighted: Boolean,
     directFill: Boolean = false,
+    ios18Darken: Boolean = LocalIos18PressDarken.current && com.kingzcheung.xime.ui.theme.LocalIos18Style.current,
     held: () -> Boolean,
 ): Modifier {
     val preferences = LocalKeyboardInputPreferences.current
@@ -54,18 +55,23 @@ internal fun Modifier.pressableKeyFill(
             highlighted = highlighted, opacityScale = opacity, functionDepth = depth)
     }
     if (!preferences.keyHighlightEnabled) return this.background(normal)
-    val down = if (directFill) lerp(background, foreground.copy(alpha = background.alpha), PRESSED_KEY_TINT) else {
-        val opacity = glassFunctionKeyScale(background)
-        val depth = glassFunctionKeyDepth(background)
-        frostedKeyColor(background, foreground, glass, pressed = true,
-            highlighted = highlighted, opacityScale = opacity, functionDepth = depth)
+    val useIos18Darken = ios18Darken && !glass.enabled
+    val down = when {
+        useIos18Darken -> ios18PressedDarkerColor(background)
+        directFill -> lerp(background, foreground.copy(alpha = background.alpha), PRESSED_KEY_TINT)
+        else -> {
+            val opacity = glassFunctionKeyScale(background)
+            val depth = glassFunctionKeyDepth(background)
+            frostedKeyColor(background, foreground, glass, pressed = true,
+                highlighted = highlighted, opacityScale = opacity, functionDepth = depth)
+        }
     }
     val accent = LocalKeyboardPalette.current?.accent ?: MaterialTheme.colorScheme.primary
     val radius = LocalKeyCornerRadius.current
     return drawBehind {
         if (held()) {
             drawRect(down)
-            drawHeldHighlight(accent, radius)
+            if (!useIos18Darken) drawHeldHighlight(accent, radius)
         } else drawRect(normal)
     }
 }

@@ -136,7 +136,9 @@ fun SpaceKeyButton(
                 size = size, cornerRadius = CornerRadius(KeyShapes.current.radius(shadowShapeRadius).toPx()))
         } else Modifier
     }
-    val keyFill = frostedKeyColor(
+    val keyFill = if (ios18Style && !frostedGlass.enabled && pressed) {
+        ios18PressedDarkerColor(backgroundColor)
+    } else frostedKeyColor(
         backgroundColor, textColor, frostedGlass,
         legacyStateColor = if (pressed) backgroundColor.copy(alpha = 0.7f) else backgroundColor,
         pressed = pressed,
