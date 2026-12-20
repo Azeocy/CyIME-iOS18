@@ -359,6 +359,8 @@ fun SwipeableKeyButton(
     edgeContentPadding: PaddingValues = PaddingValues(0.dp),
     /** 右上角角标文字（如 T9 数字键的数字浮标） */
     badgeText: String? = null,
+    /** iOS 18 九键专用：将数字角标居中放在按键顶部上方，并略微下移主字母（不受 26 键角标隐藏开关影响）。 */
+    centeredTopBadge: Boolean = false,
     fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
     swipeFontSize: androidx.compose.ui.unit.TextUnit = 10.sp,
     shadowEnabled: Boolean = true,
@@ -989,6 +991,7 @@ fun SwipeableKeyButton(
                         modifier = Modifier.fillMaxWidth().offset(y = if (dpCornerLayout != null) dpCornerLayout.letterOffsetDp.dp
                             else if (dpHint != null) (-(dpFinals?.heightDp ?: 0f) / 2f).dp
                             else if (downLine != null) (-downLine.heightDp / 2f).dp
+                            else if (centeredTopBadge && !badgeText.isNullOrEmpty() && keyHeight >= 40.dp) 6.dp
                             else if (hintsVisible && !upCornerLabel.isNullOrEmpty() && keyHeight >= 40.dp) 2.dp else 0.dp)
                             // 和角标一起显示：字母框固定为 1.2 倍字号高、居中、超出裁掉，备用字体（全角分号等）不会伸进上下层。
                             .then(if (dpCornerLayout != null) Modifier
@@ -1037,20 +1040,24 @@ fun SwipeableKeyButton(
                     )
                 }
 
-                // 「上方角标提示」关闭时不绘制九键 1～9 的数字角标，上滑输入数字照常保留（#830）。
-                if (badgeText != null && LocalKeyboardInputPreferences.current.swipeUpHints &&
+                // 「上方角标提示」关闭时不绘制普通九键 1～9 的右上角标；iOS 18 九键居中顶数字始终清晰显示。
+                if (badgeText != null && (centeredTopBadge || LocalKeyboardInputPreferences.current.swipeUpHints) &&
                     !(flickPreview?.fromTop == true && flickPreview?.text == badgeText)) {
                     Text(
                         text = badgeText,
-                        color = keyHintColor(resolvedText, frostedGlass, 0.5f, LocalKeyboardInputPreferences.current.cornerHintOpacity),
-                        fontSize = (10f * hintScale).sp,
+                        color = keyHintColor(resolvedText, frostedGlass, if (centeredTopBadge) 0.48f else 0.5f,
+                            if (centeredTopBadge) 1f else LocalKeyboardInputPreferences.current.cornerHintOpacity),
+                        fontSize = ((if (centeredTopBadge) 11f else 10f) * hintScale).sp,
                         fontWeight = FontWeight.Normal,
-                        textAlign = TextAlign.End,
+                        textAlign = if (centeredTopBadge) TextAlign.Center else TextAlign.End,
                         maxLines = 1,
                         lineHeight = 1.sp,
                         modifier = Modifier.keyFace(inputPreferences.blindTyping && badgeText.singleOrNull()?.isDigit() == true)
-                            .align(Alignment.TopEnd)
-                            .padding(top = 6.dp, end = 6.dp)
+                            .align(if (centeredTopBadge) Alignment.TopCenter else Alignment.TopEnd)
+                            .padding(
+                                top = if (centeredTopBadge) 5.dp else 6.dp,
+                                end = if (centeredTopBadge) 0.dp else 6.dp,
+                            )
                     )
                 }
             }

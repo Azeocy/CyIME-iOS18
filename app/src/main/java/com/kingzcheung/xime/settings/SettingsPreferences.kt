@@ -1202,7 +1202,7 @@ object SettingsPreferences {
                 if (!prefs.contains("qwerty_comma_key")) putBoolean("qwerty_comma_key", false)
                 if (!prefs.contains("qwerty_period_key_v2")) putBoolean("qwerty_period_key_v2", false)
                 if (!prefs.contains(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY)) {
-                    putBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY, true)
+                    putBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY, false)
                 }
                 if (!prefs.contains(KEY_BOTTOM_ROW_ENABLED)) putBoolean(KEY_BOTTOM_ROW_ENABLED, true)
                 if (!prefs.contains(KEY_BOTTOM_ROW_BUTTONS)) putString(KEY_BOTTOM_ROW_BUTTONS, "emoji,blank1,blank2,blank3,voice")

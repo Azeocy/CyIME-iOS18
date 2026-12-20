@@ -301,9 +301,13 @@ fun KeyboardView(
     var candidatePageOpening by remember { mutableIntStateOf(0) }
     val candidateStripExtended by viewModel.candidateStripExtended.collectAsStateWithLifecycle()
     // 符号页与数字页同属键盘页：直接换页，不走工具覆盖层的揭幕动画，也不在动画期间吞掉点击。
-    val symbolPageSwap = ((page as? KeyboardPage.Overlay) ?: retainedOverlay)?.route is OverlayRoute.Symbol
+    // iOS 18 长按地球仪弹出的 26/9 切换面板自带轻量 GPU 弹簧动效，同样跳过外层裁切揭幕，避免切布局时叠两层动画引发卡顿。
+    val activeOverlayRoute = ((page as? KeyboardPage.Overlay) ?: retainedOverlay)?.route
+    val symbolPageSwap = activeOverlayRoute is OverlayRoute.Symbol
+    val ios18SchemaSwap = state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID &&
+        activeOverlayRoute is OverlayRoute.SchemaList
     val overlayReveal = rememberKeyboardPanelRevealState(page is KeyboardPage.Overlay, overlayVisibility,
-        instant = symbolPageSwap)
+        instant = symbolPageSwap || ios18SchemaSwap)
     val candidateReveal = rememberKeyboardPanelRevealState(candidatePageExpanded)
     val singleCharFilter by viewModel.singleCharFilter.collectAsStateWithLifecycle()
 
@@ -3297,8 +3301,10 @@ fun KeyboardView(
                 gamepadLayer = 2,
             ) {
             // 面板里换页（菜单进剪贴板、表情和符号互换等）新页快速淡入；符号页打开没有揭幕，打开本身也淡入。
-            Box(Modifier.fillMaxSize().then(if (state.themeId == com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID &&
-                retainedOverlay?.route is OverlayRoute.Symbol) Modifier else Modifier.cySwapFadeIn(retainedOverlay?.route?.let { it::class },
+            Box(Modifier.fillMaxSize().then(if ((state.themeId == com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID &&
+                retainedOverlay?.route is OverlayRoute.Symbol) ||
+                (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID &&
+                retainedOverlay?.route is OverlayRoute.SchemaList)) Modifier else Modifier.cySwapFadeIn(retainedOverlay?.route?.let { it::class },
                 fadeOnFirst = symbolPageSwap, slideDp = 8.dp))) {
             when (val p = retainedOverlay) {
                 is KeyboardPage.Overlay -> when (p.route) {
@@ -3339,8 +3345,15 @@ fun KeyboardView(
                             viewModel.closeOverlay()
                         },
                         onSelectLayout = { schemaId ->
-                            (callbacks.onSwitchSchemaForLayout ?: callbacks.onSwitchSchema)?.invoke(schemaId)
-                            viewModel.closeOverlay()
+                            val switcher = callbacks.onSwitchSchemaForLayout ?: callbacks.onSwitchSchema
+                            if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID && switcher != null) {
+                                // iOS 18 切换 26 键/九键时由 Rime 切换完成后同帧 switchMain(FULL) 原子关闭浮层，
+                                // 避免提前关浮层闪回旧键盘再硬切新键盘引发的双帧卡顿。
+                                switcher(schemaId)
+                            } else {
+                                switcher?.invoke(schemaId)
+                                viewModel.closeOverlay()
+                            }
                         },
                         listInstalled = true,
                         onClose = { viewModel.closeOverlay() },
@@ -4230,6 +4243,9 @@ internal fun schemePreparingShown(page: KeyboardPage, overlayVisible: Boolean, v
     page is KeyboardPage.Main && (page.type == MainType.FULL || page.type == MainType.STROKE) &&
         !overlayVisible && !voiceMode && !handwritingMode && !asciiMode
 
+/** iOS 18 地球仪长按触发阈值（0.3s，兼顾快速呼出与防误触点按）。 */
+internal const val IOS18_GLOBE_LONG_PRESS_MS = 300L
+
 /**
  * 键盘下方那排按钮的外壳（用户 12-01，默认关）：菜单里直接编辑时这一排变淡、不接触摸，也不当拖放目标。
  * 从 KeyboardView 的大 lambda 里挪出来的，行为不变；proguard-rules.pro 里钉住不让 R8 内联回去。
@@ -4252,6 +4268,9 @@ private fun KeyboardBottomRowHost(
     if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID) {
         val iconTint = if (state.isDarkTheme) Color.White.copy(alpha = 0.88f) else Color(0xFF50555C)
         val cursorMove = if (LocalKeyboardInputPreferences.current.bottomLiftCursor) callbacks.onCursorMove else null
+        val bottomView = androidx.compose.ui.platform.LocalView.current
+        val currentAsciiMode by rememberUpdatedState(state.isAsciiMode)
+        val currentGlobeLongPress by rememberUpdatedState(onIos18GlobeLongPress)
         var globePressed by remember { mutableStateOf(false) }
         var micPressed by remember { mutableStateOf(false) }
         Row(
@@ -4267,16 +4286,46 @@ private fun KeyboardBottomRowHost(
                 modifier = Modifier
                     .size(44.dp)
                     .absoluteOffset(y = (-3).dp)
-                    .pointerInput(state.isAsciiMode) {
-                        detectTapGestures(
-                            onPress = {
-                                globePressed = true
-                                tryAwaitRelease()
+                    .pointerInput(Unit) {
+                        val slop = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            globePressed = true
+                            var longPressed = false
+                            var movedOut = false
+                            val deadline = down.uptimeMillis + IOS18_GLOBE_LONG_PRESS_MS
+                            try {
+                                while (true) {
+                                    val remaining = (deadline - android.os.SystemClock.uptimeMillis()).coerceAtLeast(1L)
+                                    val event = withTimeoutOrNull(remaining) { awaitPointerEvent() }
+                                    if (event == null) {
+                                        if (!movedOut) {
+                                            longPressed = true
+                                            bottomView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                            currentGlobeLongPress?.invoke()
+                                        }
+                                        // 等待手指抬起，不补发点按。
+                                        do {
+                                            val upEvent = awaitPointerEvent()
+                                            upEvent.changes.forEach { if (it.id == down.id) it.consume() }
+                                        } while (upEvent.changes.any { it.id == down.id && it.pressed })
+                                        break
+                                    }
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    change.consume()
+                                    if ((change.position - down.position).getDistance() > slop * 2f) {
+                                        movedOut = true
+                                    }
+                                    if (!change.pressed) break
+                                }
+                                if (!longPressed && !movedOut) {
+                                    callbacks.onKeyPress("ime_switch", currentAsciiMode)
+                                }
+                            } finally {
                                 globePressed = false
-                            },
-                            onTap = { callbacks.onKeyPress("ime_switch", state.isAsciiMode) },
-                            onLongPress = { onIos18GlobeLongPress?.invoke() },
-                        )
+                            }
+                        }
                     }
                     .testTag("ios18-chin-globe"),
                 contentAlignment = Alignment.Center,

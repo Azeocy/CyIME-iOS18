@@ -523,8 +523,16 @@ private fun T9KeyboardContent(
     /** 按住 !@# 当 Ctrl 的目标（数字键、回车）。 */
     ctrlTargets: ShiftSlideTargets,
 ) {
-    val t9DigitFontSize = if (compactMode) 13.sp else 16.sp
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val t9DigitFontSize = if (compactMode) 13.sp else if (ios18Style) 18.sp else 16.sp
+    val t9OneFontSize = if (compactMode) 14.sp else if (ios18Style) 20.sp else 16.sp
     val ctrlFontSize = if (compactMode) 11.sp else androidx.compose.ui.unit.TextUnit.Unspecified
+    val sideColWeight = if (ios18Style) IOS18_T9_SIDE_WEIGHT else NineGridFrame.SIDE
+    val mainColWeight = if (ios18Style) IOS18_T9_MAIN_WEIGHT else NineGridFrame.MAIN
+    val actionColWeight = if (ios18Style) IOS18_T9_ACTION_WEIGHT else NineGridFrame.ACTION
+    val mainRowWeight = if (ios18Style) IOS18_T9_MAIN_ROW_WEIGHT else 1f
+    val bottomRowWeight = if (ios18Style) IOS18_T9_BOTTOM_ROW_WEIGHT else 1f
+    val sidePanelRowsWeight = mainRowWeight * 3f
     val specialKeyTextColor = if (uiState.isDarkTheme) Color.White
         else KeyboardThemes.getSpecialKeyTextColor(uiState.themeId, false)
 
@@ -586,11 +594,10 @@ private fun T9KeyboardContent(
         .withLowerAction(t9SwipeBindings["$id.lower"], swipeHints.down && hintsActive, t9SwipeAction)
 
     // 九键字母跟「键帽字母大小写」走，和 26/14 键同一条规则（用户 11-05：选小写九键仍是 ABC）。只改显示。
-    val upperLetters = letterLabelsUppercase(LocalKeyboardInputPreferences.current, uiState.isAsciiMode, uiState.inputProfile)
+    val upperLetters = if (ios18Style) true else letterLabelsUppercase(LocalKeyboardInputPreferences.current, uiState.isAsciiMode, uiState.inputProfile)
     val density = LocalDensity.current
     val dragSpace = LocalKeyDragSpace.current
     val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
-    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
     val candidateShadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, keyBackgroundColor, frostedGlass.enabled, ios18Style) {
         if (shadowEnabled && !frostedGlass.enabled) {
             val offsetPx = with(density) { shadowElevation.toPx() }
@@ -614,17 +621,17 @@ private fun T9KeyboardContent(
             .onGloballyPositioned { ctrlTargets.track(it, dragSpace) },
         horizontalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        // ── 第1列：左侧候选区（拼音候选项） ──
+        // ── 第1列：左侧候选区（拼音候选项 / 常用标点） ──
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .weight(NineGridFrame.SIDE).testTag("t9-left-rail"),
+                .weight(sideColWeight).testTag("t9-left-rail"),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .weight(NineGridFrame.SIDE_PANEL_ROWS)
+                    .weight(sidePanelRowsWeight)
                     .padding(scaledKeyVisualPadding())
                     // 键缝动效：左边这块面板不是键，按它不画；登记位置是为了线能绕着它走、半透明时光不从它底下透出来。
                     .then(keyGapLightSource(GapLightKind.NONE, gamepad = false))
@@ -714,32 +721,47 @@ private fun T9KeyboardContent(
                 }
             }
 
-            // 左下这格恢复固定模式键（「符」/「123」），「辅」统一移到候选栏右侧（12-08）。
-            KeyboardModeKey(
+            // 左下这格固定模式键：iOS 18 布局为「符」，普通布局跟随 swapModeKeys。
+            if (ios18Style) {
+                KeyButton(
+                    text = "符",
+                    fontSize = 15.sp,
+                    onClick = { onKeyPress("symbol") },
+                    onPress = { onKeyPressDown?.invoke("mode_change") },
+                    backgroundColor = specialKeyBackgroundColor,
+                    textColor = specialKeyTextColor,
+                    modifier = Modifier.fillMaxWidth().weight(bottomRowWeight).testTag("mode-slot-0"),
+                    shadowEnabled = shadowEnabled,
+                    shadowElevation = shadowElevation,
+                    shadowShapeRadius = shadowShapeRadius,
+                )
+            } else KeyboardModeKey(
                 slot = if (LocalT9SplitHalf.current) 1
                     else com.kingzcheung.xime.keyboard.modeSlotOrder(LocalKeyboardInputPreferences.current.swapModeKeys)[0],
                 onKeyPress = onKeyPress,
                 backgroundColor = specialKeyBackgroundColor, textColor = specialKeyTextColor,
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(bottomRowWeight),
                 onKeyPressDown = onKeyPressDown,
                 shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                 ctrlTargets = ctrlTargets, onCtrlShortcut = onCtrlShortcut,
             )
         }
 
-        // ── 第2列：数字键区 ──
+        // ── 第2列：数字键区（九宫格主键适当放大） ──
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .weight(NineGridFrame.MAIN),
+                .weight(mainColWeight),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(mainRowWeight),
             ) {
                 NineKeyButton(
                     swipes = swipesFor("1"),
 
-                    digit = "1", letters = "分词", flickDigitLongPress = true, isTypingKey = true,
+                    digit = if (ios18Style) "" else "1",
+                    letters = if (ios18Style) "1" else "分词",
+                    flickDigitLongPress = true, isTypingKey = true,
                     ctrlShortcutLetter = com.kingzcheung.xime.keyboard.CtrlShortcuts.t9Letter('1'),
                     onSwipeStateChange = onSwipeStateChange,
                     onClick = {
@@ -750,7 +772,7 @@ private fun T9KeyboardContent(
                     modifier = Modifier.weight(1f),
                     onPress = { onKeyPressDown?.invoke("1") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
-                    fontSize = t9DigitFontSize,
+                    fontSize = t9OneFontSize,
                 )
                 T9DigitKey(
                     swipes = swipesFor("2"),
@@ -763,6 +785,7 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("2") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
                 T9DigitKey(
                     swipes = swipesFor("3"),
@@ -775,10 +798,11 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("3") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
             }
             Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(mainRowWeight),
             ) {
                 T9DigitKey(
                     swipes = swipesFor("4"),
@@ -791,6 +815,7 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("4") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
                 T9DigitKey(
                     swipes = swipesFor("5"),
@@ -803,6 +828,7 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("5") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
                 T9DigitKey(
                     swipes = swipesFor("6"),
@@ -815,10 +841,11 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("6") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
             }
             Row(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                modifier = Modifier.fillMaxWidth().weight(mainRowWeight),
             ) {
                 T9DigitKey(
                     swipes = swipesFor("7"),
@@ -831,6 +858,7 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("7") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
                 T9DigitKey(
                     swipes = swipesFor("8"),
@@ -843,6 +871,7 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("8") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
                 T9DigitKey(
                     swipes = swipesFor("9"),
@@ -855,19 +884,35 @@ private fun T9KeyboardContent(
                     onPress = { onKeyPressDown?.invoke("9") },
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                     fontSize = t9DigitFontSize,
+                    centeredTopBadge = ios18Style,
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            Row(modifier = Modifier.fillMaxWidth().weight(bottomRowWeight)) {
                 // 分体九键时这格（「123」或换位后的「符」）去掉，空格补上它的宽；「符」在左栏下面。
                 val foldHalf = LocalT9SplitHalf.current
-                if (!foldHalf) KeyboardModeKey(
-                    slot = com.kingzcheung.xime.keyboard.modeSlotOrder(LocalKeyboardInputPreferences.current.swapModeKeys)[1],
-                    onKeyPress = onKeyPress,
-                    backgroundColor = specialKeyBackgroundColor, textColor = specialKeyTextColor,
-                    modifier = Modifier.weight(NineGridFrame.BOTTOM_MODE), onKeyPressDown = onKeyPressDown,
-                    shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
-                    ctrlTargets = ctrlTargets, onCtrlShortcut = onCtrlShortcut,
-                )
+                if (!foldHalf) {
+                    if (ios18Style) {
+                        KeyButton(
+                            text = "123",
+                            fontSize = 15.sp,
+                            onClick = { onKeyPress("number") },
+                            onPress = { onKeyPressDown?.invoke("mode_change") },
+                            backgroundColor = specialKeyBackgroundColor,
+                            textColor = specialKeyTextColor,
+                            modifier = Modifier.weight(0.88f).testTag("mode-slot-1"),
+                            shadowEnabled = shadowEnabled,
+                            shadowElevation = shadowElevation,
+                            shadowShapeRadius = shadowShapeRadius,
+                        )
+                    } else KeyboardModeKey(
+                        slot = com.kingzcheung.xime.keyboard.modeSlotOrder(LocalKeyboardInputPreferences.current.swapModeKeys)[1],
+                        onKeyPress = onKeyPress,
+                        backgroundColor = specialKeyBackgroundColor, textColor = specialKeyTextColor,
+                        modifier = Modifier.weight(NineGridFrame.BOTTOM_MODE), onKeyPressDown = onKeyPressDown,
+                        shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
+                        ctrlTargets = ctrlTargets, onCtrlShortcut = onCtrlShortcut,
+                    )
+                }
                 // 「空格上滑输入 0」（11-22，默认关）：打字时不接（空格上滑照旧什么都不做），没在打字时（含出联想）上滑打 0。
                 val spaceUpZero = LocalKeyboardInputPreferences.current.t9SpaceSwipeUpZero
                 val typing by remember(candidateState) {
@@ -888,10 +933,25 @@ private fun T9KeyboardContent(
                     onKeyPress = onKeyPress, onKeyPressDown = onKeyPressDown,
                     onVoiceModeChange = callbacks.onVoiceModeChange,
                     backgroundColor = keyBackgroundColor, textColor = keyTextColor,
-                    modifier = Modifier.weight(NineGridFrame.BOTTOM_SPACE + if (foldHalf) NineGridFrame.BOTTOM_MODE else 0f),
+                    modifier = Modifier.weight(
+                        if (ios18Style) (if (foldHalf) 2.78f else 1.90f)
+                        else (NineGridFrame.BOTTOM_SPACE + if (foldHalf) NineGridFrame.BOTTOM_MODE else 0f)
+                    ),
                     shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
                 )
-                LanguageKeyButton(
+                if (ios18Style) {
+                    Ios18T9LangKeyButton(
+                        isAsciiMode = uiState.isAsciiMode,
+                        onClick = { onKeyPress("ime_switch") },
+                        onPress = { onKeyPressDown?.invoke("ime_switch") },
+                        backgroundColor = specialKeyBackgroundColor,
+                        textColor = specialKeyTextColor,
+                        modifier = Modifier.weight(0.88f).testTag("t9-lang-switch"),
+                        shadowEnabled = shadowEnabled,
+                        shadowElevation = shadowElevation,
+                        shadowShapeRadius = shadowShapeRadius,
+                    )
+                } else LanguageKeyButton(
                     icon = rememberVectorPainter(Icons.Default.Language),
                     onClick = { onKeyPress("ime_switch") },
                     backgroundColor = specialKeyBackgroundColor, iconColor = specialKeyTextColor,
@@ -902,10 +962,12 @@ private fun T9KeyboardContent(
             }
         }
 
-        // ── 第3列：功能键（退格 / 重输 / 确定） ──
+        // ── 第3列：功能键（退格 / 重输 / 0 / 搜索） ──
         // 放在单独的函数里：T9KeyboardContent 的寄存器到了 R8 的 256 上限附近（12-04 查到 253），再加东西就会出 VerifyError。
         T9ActionColumn(
-            modifier = Modifier.fillMaxHeight().weight(NineGridFrame.ACTION).testTag("t9-right-rail"),
+            modifier = Modifier.fillMaxHeight().weight(actionColWeight).testTag("t9-right-rail"),
+            mainRowWeight = mainRowWeight,
+            bottomRowWeight = bottomRowWeight,
             onKeyPress = onKeyPress, callbacks = callbacks, uiState = uiState, controller = controller,
             keyBackgroundColor = keyBackgroundColor, keyTextColor = keyTextColor,
             specialKeyBackgroundColor = specialKeyBackgroundColor, specialKeyTextColor = specialKeyTextColor,
@@ -922,6 +984,8 @@ private fun T9KeyboardContent(
 @Composable
 private fun T9ActionColumn(
     modifier: Modifier,
+    mainRowWeight: Float = 1f,
+    bottomRowWeight: Float = 1f,
     onKeyPress: (String) -> Unit,
     callbacks: KeyboardCallbacks,
     uiState: KeyboardUiState,
@@ -961,7 +1025,7 @@ private fun T9ActionColumn(
             onLongClick = ctrlDelete,
             backgroundColor = specialKeyBackgroundColor,
             iconColor = specialKeyTextColor,
-            modifier = Modifier.weight(1f).testTag("t9-delete-key").semantics { contentDescription = "删除" },
+            modifier = Modifier.weight(mainRowWeight).testTag("t9-delete-key").semantics { contentDescription = "删除" },
             swipeText = if (compactMode || ios18Action) null else "清空",
             onSwipe = { onKeyPress("clear_composition") },
             onPress = { onKeyPressDown?.invoke("delete") },
@@ -991,7 +1055,7 @@ private fun T9ActionColumn(
             onPress = { onKeyPressDown?.invoke("clear") },
             backgroundColor = specialKeyBackgroundColor,
             textColor = specialKeyTextColor,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(mainRowWeight),
             shadowEnabled = shadowEnabled,
             shadowElevation = shadowElevation,
             shadowShapeRadius = shadowShapeRadius,
@@ -1004,8 +1068,8 @@ private fun T9ActionColumn(
         // 长按“下一项”= 按住 Shift：按住期间候选中英对调，松手就恢复（用户 10-30：松手不恢复就再也变不回去）；
         // 长按那次松手不切下一项。
         var glossHoldUsed by remember { mutableStateOf(false) }
-        // 「九键去掉 0 键」开着时没有 0 键（用户 11-15，默认关）：下一项、长按换中英、拖到候选都没有，0 在大回车上滑。
-        val mergeZero = LocalKeyboardInputPreferences.current.t9MergeZeroIntoEnter
+        // 「九键去掉 0 键」开着时没有 0 键；iOS 18 九键固定保留独立 0 键（退格 / 重输 / 0 / 搜索）。
+        val mergeZero = !ios18Action && LocalKeyboardInputPreferences.current.t9MergeZeroIntoEnter
         androidx.compose.runtime.LaunchedEffect(nextCandidate, mergeZero) {
             if (!nextCandidate || mergeZero) com.kingzcheung.xime.gloss.CandidateGlossary.t9NextHeld.value = false
         }
@@ -1029,11 +1093,13 @@ private fun T9ActionColumn(
                 } else if (arrowOnly) onCursorMove?.invoke(1)
                 else commitDirect("0")
             },
-            backgroundColor = keyBackgroundColor, textColor = keyTextColor,
+            backgroundColor = if (ios18Action) specialKeyBackgroundColor else keyBackgroundColor,
+            textColor = if (ios18Action) specialKeyTextColor else keyTextColor,
+            fontSize = if (ios18Action) 18.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
             // 拖出超过键盘一半宽或高（设置里可调）才算拖动选词（画出拖线），拖到候选上松手等于按住 Shift 选它（有英文上屏英文）；
             // 没拖那么远仍是本键的左滑「上一项」等手势（用户 10-25）。拖动选词和 26 键 Shift 拖动一样不看释义词典：
             // 注释是拼音时照样选中文候选（用户 10-31：九键拖不动了）；只有长按对调中英要等词典。
-            modifier = Modifier.weight(1f).testTag("t9-zero-key").dragToCandidate(nextCandidate, dragArea,
+            modifier = Modifier.weight(mainRowWeight).testTag("t9-zero-key").dragToCandidate(nextCandidate, dragArea,
                 fraction = LocalKeyboardInputPreferences.current.candidateDragPercent / 100f).t9NextShiftHold(glossHoldEnabled,
                 onDown = { glossHoldUsed = false }, onHeld = { glossHoldUsed = true }),
             onSwipeLeft = if (nextCandidate) ({
@@ -1064,7 +1130,7 @@ private fun T9ActionColumn(
         val onEnterHold = enterLongPressNewline(uiState.enterKeyText, onGestureAction?.let { action ->
             { if (!ctrlTargets.ctrlEnter()) action(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND) }
         })
-        val enterModifier = Modifier.weight(if (mergeZero) 2f else 1f).testTag("t9-enter-key")
+        val enterModifier = Modifier.weight(if (mergeZero) mainRowWeight + bottomRowWeight else bottomRowWeight).testTag("t9-enter-key")
             .onGloballyPositioned {
                 enterBounds = dragSpace.bounds(it)
                 ctrlTargets.putEnter(enterTargetId, enterBounds)
@@ -1208,6 +1274,8 @@ internal fun T9DigitKey(
     uppercaseLetters: Boolean = true,
     /** 直接上屏（不进拼音）：长按弹出排里选数字、大写字母时用。 */
     onCommitDirect: ((String) -> Unit)? = null,
+    /** iOS 18 九键顶部居中数字角标样式。 */
+    centeredTopBadge: Boolean = false,
 ) {
     val currentOnClick by rememberUpdatedState(onClick)
     val shownItems = remember(longPressItems, uppercaseLetters) { t9LetterLabels(longPressItems, uppercaseLetters) }
@@ -1264,6 +1332,7 @@ internal fun T9DigitKey(
         // 按下出按键浮标，和 26 键一样；方向盘出来时由按键自己把浮标收掉（用户 11-09）。
         onSwipeStateChange = onSwipeStateChange,
         badgeText = digit,
+        centeredTopBadge = centeredTopBadge,
         swipeText = currentSwipes.swipeUpText,
         symbolInputText = currentSwipes.symbolInputText,
         symbolInputDownText = currentSwipes.symbolInputDownText,
@@ -1626,4 +1695,101 @@ private fun T9SpaceKey(
         shadowEnabled = shadowEnabled, shadowElevation = shadowElevation, shadowShapeRadius = shadowShapeRadius,
         onSwipeUp = onSwipeUp, swipeUpLabel = if (onSwipeUp != null) "0" else null, cornerLabel = cornerLabel,
         swipeDownward = swipeDownward)
+}
+
+/** iOS 18 九键比例：左符号栏更窄、中间 3×3 九宫格主键更宽更高。 */
+internal const val IOS18_T9_SIDE_WEIGHT = 0.72f
+internal const val IOS18_T9_MAIN_WEIGHT = 3.66f
+internal const val IOS18_T9_ACTION_WEIGHT = 0.82f
+internal const val IOS18_T9_MAIN_ROW_WEIGHT = 1.06f
+internal const val IOS18_T9_BOTTOM_ROW_WEIGHT = 0.90f
+
+/** iOS 18 九键底排「中/英」切换键：当前语言字号醒目、副语言柔和淡显，带按压加深反馈。 */
+@Composable
+private fun Ios18T9LangKeyButton(
+    isAsciiMode: Boolean,
+    onClick: () -> Unit,
+    onPress: (() -> Unit)?,
+    backgroundColor: Color,
+    textColor: Color,
+    modifier: Modifier = Modifier,
+    shadowEnabled: Boolean = true,
+    shadowElevation: Dp = 1.dp,
+    shadowShapeRadius: Dp = 8.dp,
+) {
+    var keyDown by remember { mutableStateOf(false) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnPress by rememberUpdatedState(onPress)
+    val currentOnRelease by rememberUpdatedState(keyReleaseOrShared(null, onPress != null))
+    val density = LocalDensity.current
+    val frostedGlass = LocalKeyboardInputPreferences.current.frostedGlass
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val keyCornerRadius = LocalKeyCornerRadius.current
+    val keyClipShape = remember(keyCornerRadius) { RoundedCornerShape(keyCornerRadius) }
+    val shadowModifier = remember(shadowEnabled, shadowElevation, shadowShapeRadius, KeyShapes.current, density, backgroundColor, frostedGlass.enabled, ios18Style) {
+        if (shadowEnabled && !frostedGlass.enabled) {
+            val offsetPx = with(density) { shadowElevation.toPx() }
+            val cornerPx = with(density) { KeyShapes.current.radius(shadowShapeRadius).toPx() }
+            val color = crispShadowColor(backgroundColor, ios18Style)
+            Modifier.drawBehind {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(0f, offsetPx),
+                    size = size,
+                    cornerRadius = CornerRadius(cornerPx),
+                )
+            }
+        } else Modifier
+    }
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        keyDown = true
+                        currentOnPress?.invoke()
+                        tryAwaitRelease()
+                        keyDown = false
+                        currentOnRelease?.invoke()
+                    },
+                    onTap = {
+                        KeyPressOrder.settleAll()
+                        currentOnClick()
+                    },
+                )
+            }
+            .padding(scaledKeyVisualPadding())
+            .keyGlow(
+                Modifier.then(shadowModifier)
+                    .clip(keyClipShape)
+                    .pressableKeyFill(backgroundColor, textColor, false, ios18Darken = ios18Style) { keyDown },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = if (isAsciiMode) "英" else "中",
+                color = textColor,
+                fontSize = 15.5.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                fontFamily = AppFonts.keyFontFamily,
+            )
+            Text(
+                text = if (isAsciiMode) "/中" else "/英",
+                color = textColor.copy(alpha = 0.45f),
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Normal,
+                maxLines = 1,
+                fontFamily = AppFonts.keyFontFamily,
+            )
+        }
+    }
 }

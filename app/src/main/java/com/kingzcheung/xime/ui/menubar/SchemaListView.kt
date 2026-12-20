@@ -86,27 +86,37 @@ fun SchemaListView(
     onToggleSchemaSwitch: ((SchemaSwitchUiState) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val all = InputModes.available((schemas + availableSchemas).distinctBy { it.schemaId })
-        .filter { it.profile.mode == InputMode.KEYBOARD }
-    val current = all.firstOrNull { it.schemaId == currentSchemaId }
+    val all = remember(schemas, availableSchemas) {
+        InputModes.available((schemas + availableSchemas).distinctBy { it.schemaId })
+            .filter { it.profile.mode == InputMode.KEYBOARD }
+    }
+    val current = remember(all, currentSchemaId) { all.firstOrNull { it.schemaId == currentSchemaId } }
     var layoutId by remember(currentSchemaId, current?.profile) { mutableStateOf(current?.profile?.layout?.id) }
     val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
     // 方案一行和设置页同一个来源、同一个函数：只列当前布局能打字的方案；别的布局才有的方案（注音、笔画）从布局一行进。
-    val switchable = (schemas + availableSchemas).map { it.schemaId }.toSet()
-    val ios18HasBothInMemory = ios18Style &&
-        all.any { it.profile.layout.id == InputLayout.QWERTY.id } &&
-        all.any { it.profile.layout.id == InputLayout.T9.id }
+    val switchable = remember(schemas, availableSchemas) {
+        (schemas + availableSchemas).map { it.schemaId }.toSet()
+    }
+    val ios18HasBothInMemory = remember(ios18Style, all) {
+        ios18Style &&
+            all.any { it.profile.layout.id == InputLayout.QWERTY.id } &&
+            all.any { it.profile.layout.id == InputLayout.T9.id }
+    }
     val installed by produceState<Pair<List<SchemaInfo>, List<String>>?>(null, listInstalled, ios18HasBothInMemory) {
         if (listInstalled && !ios18HasBothInMemory) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             SchemaManager.discoverSchemas(context).map { it.toSchemaInfo() } to SchemaManager.getEnabledSchemas(context)
         }
     }
-    val pool = InputModes.ordered(context, installed?.let { (found, enabled) ->
-        SchemaPicking.offered((all + found).distinctBy { it.schemaId }, enabled + switchable)
-    } ?: all)
-    val schemes = current?.let { SchemaPicking.schemeRow(pool, it) }.orEmpty()
+    val pool = remember(context, all, installed, switchable) {
+        InputModes.ordered(context, installed?.let { (found, enabled) ->
+            SchemaPicking.offered((all + found).distinctBy { it.schemaId }, enabled + switchable)
+        } ?: all)
+    }
+    val schemes = remember(pool, current) { current?.let { SchemaPicking.schemeRow(pool, it) }.orEmpty() }
     // 布局一行也按同一份方案列（只有启用的方案），和设置页一样。
-    val poolEntries = pool.filter { current != null && it.profile.mode == InputMode.KEYBOARD && it.profile.language == current.profile.language }
+    val poolEntries = remember(pool, current) {
+        pool.filter { current != null && it.profile.mode == InputMode.KEYBOARD && it.profile.language == current.profile.language }
+    }
     // 关着的方案：和设置页一样启用并部署，好了键盘自动换上；面板先收起，不用等。
     val enableOff: (SchemaInfo) -> Unit = { entry ->
         android.widget.Toast.makeText(context, "正在启用${entry.schemeLabel}，预计几秒后生效",
@@ -348,17 +358,28 @@ private fun Ios18AnimatedLayoutSwitcher(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
-    val scope = rememberCoroutineScope()
     var activeId by remember(selectedId) { mutableStateOf(selectedId ?: InputLayout.QWERTY.id) }
     var switching by remember { mutableStateOf(false) }
+    val panelFade = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        panelFade.animateTo(1f, tween(110))
+    }
+    LaunchedEffect(switching) {
+        if (switching) {
+            // 正常情况下 Rime 切换完成后会同帧关闭浮层；兜底保护避免预览态滞留。
+            delay(650L)
+            onClose()
+        }
+    }
     val dark = backgroundColor.luminance() < 0.5f
     val layouts = remember { listOf(InputLayout.QWERTY, InputLayout.T9) }
     val qwertyRows = remember(language) { KeysConfigHelper.previewKeyRows(InputLayout.QWERTY, language) }
-    val t9Rows = remember { listOf(listOf("分词", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ")) }
+    val t9Rows = remember { listOf(listOf("1", "ABC", "DEF"), listOf("GHI", "JKL", "MNO"), listOf("PQRS", "TUV", "WXYZ")) }
 
     BoxWithConstraints(
         modifier
             .fillMaxSize()
+            .graphicsLayer { alpha = panelFade.value }
             .keyboardPanelBackground(backgroundColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -461,10 +482,8 @@ private fun Ios18AnimatedLayoutSwitcher(
                                 } else {
                                     switching = true
                                     activeId = layout.id
-                                    scope.launch {
-                                        delay(90L)
-                                        onSelect(layout.id)
-                                    }
+                                    // 立即触发后台 Rime 方案切换，同时卡片高亮平滑过渡，切完同帧切出新键盘零卡顿。
+                                    onSelect(layout.id)
                                 }
                             }
                             .padding(horizontal = 10.dp, vertical = 10.dp),

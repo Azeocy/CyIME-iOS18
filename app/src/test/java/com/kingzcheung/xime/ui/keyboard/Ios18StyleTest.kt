@@ -234,4 +234,25 @@ class Ios18StyleTest {
         assertTrue(dragX > 1.08f)
         assertTrue(dragY > 0.99f)
     }
+
+    @Test
+    fun ios18GlobeLongPressIs300msAndT9GridEnlargedWithSeparateZeroKey() {
+        assertEquals(300L, IOS18_GLOBE_LONG_PRESS_MS)
+        val ios18Total = IOS18_T9_SIDE_WEIGHT + IOS18_T9_MAIN_WEIGHT + IOS18_T9_ACTION_WEIGHT
+        val defaultTotal = NineGridFrame.SIDE + NineGridFrame.MAIN + NineGridFrame.ACTION
+        val ios18MainShare = IOS18_T9_MAIN_WEIGHT / ios18Total
+        val defaultMainShare = NineGridFrame.MAIN / defaultTotal
+        assertTrue(
+            "Expected iOS 18 T9 center share ($ios18MainShare) > default ($defaultMainShare)",
+            ios18MainShare > defaultMainShare,
+        )
+        assertTrue(IOS18_T9_SIDE_WEIGHT / ios18Total < NineGridFrame.SIDE / defaultTotal)
+        assertTrue(IOS18_T9_MAIN_ROW_WEIGHT > IOS18_T9_BOTTOM_ROW_WEIGHT)
+
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        prefs.edit().clear().commit()
+        SettingsPreferences.applyIos18ForkDefaults(context)
+        assertFalse(prefs.getBoolean(KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY, true))
+    }
 }

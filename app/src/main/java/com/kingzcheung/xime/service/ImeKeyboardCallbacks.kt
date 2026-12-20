@@ -266,7 +266,10 @@ internal fun rememberImeKeyboardCallbacks(
             onFeedbackLog = { service.onFeedbackLogButton() },
             onSwitchSchema = { schemaId -> if (service.inputReadiness.ticket() != null) service.schemaController.switchSchema(schemaId) },
             onSwitchSchemaForLayout = { schemaId ->
-                if (service.inputReadiness.ticket() != null) service.schemaController.switchSchema(schemaId, stayInHandwriting = false)
+                if (service.inputReadiness.ticket() != null) {
+                    val quietIos18 = service.uiState.value.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID
+                    service.schemaController.switchSchema(schemaId, stayInHandwriting = false, quiet = quietIos18)
+                }
             },
             onHandwritingExpand = { expanded ->
                 com.kingzcheung.xime.ui.keyboard.HandwritingFullscreenMemory.write(service, expanded)
