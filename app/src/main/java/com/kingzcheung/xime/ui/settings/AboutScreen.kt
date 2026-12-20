@@ -92,6 +92,11 @@ object AppInfo {
     
     val dependencies = listOf(
         LicenseItem(
+            name = "18输入法（基于 CyIME 修改版）",
+            license = "GPL-3.0",
+            url = "https://github.com/Azeocy/CyIME-iOS18/blob/main/LICENSE"
+        ),
+        LicenseItem(
             name = "CyIME(由 Cyletix 维护开发)",
             license = "GPL-3.0",
             url = "https://github.com/Cyletix/CyIME/blob/main/LICENSE"
@@ -217,14 +222,14 @@ fun AboutContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "CyIME",
+                            text = "18输入法",
                             fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Cyletix 维护开发的开源输入法。支持全拼、双拼、九键、十四键与自建合并键，以及五笔、仓颉、注音、日语、英文与拆字；提供本地手写、滑行输入、离线语音识别、拍照识字与实时字幕。核心打字与本地模型完全离线运行，在线语音、文本校正、翻译、剪贴板跨设备同步与更新检查仅在主动开启或触发时联网。基于 Rime 引擎，遵循 GNU GPLv3 开源协议。",
+                            text = "基于开源输入法 CyIME（Cyletix 维护）的 iOS 18 原生风格修改版，使用独立包名 io.github.azeocy.ime18。保留 Rime 引擎与离线词库、九键/双拼/五笔、手写、滑行、离线语音、拍照识字与实时字幕等完整能力，默认还原 iOS 18 配色、极简顶栏、123/#+= 数字符号键盘与水滴弹窗。遵循 GNU GPLv3 开源协议。",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -270,8 +275,8 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Code,
                     title = "开源仓库",
-                    subtitle = "github.com/Cyletix/CyIME",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME") },
+                    subtitle = "github.com/Azeocy/CyIME-iOS18",
+                    onClick = { uriHandler.openUri("https://github.com/Azeocy/CyIME-iOS18") },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -290,7 +295,7 @@ fun AboutContent(
                     icon = Icons.TwoTone.BugReport,
                     title = "GitHub Issues",
                     subtitle = "公开缺陷追踪与功能建议",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME/issues") },
+                    onClick = { uriHandler.openUri("https://github.com/Azeocy/CyIME-iOS18/issues") },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -307,9 +312,28 @@ fun AboutContent(
                 )
                 AboutSettingsRow(
                     icon = Icons.TwoTone.PersonOutline,
-                    title = "开发者主页",
-                    subtitle = "Cyletix · github.com/Cyletix",
-                    onClick = { uriHandler.openUri("https://github.com/Cyletix") },
+                    title = "维护者主页",
+                    subtitle = "Azeocy · github.com/Azeocy",
+                    onClick = { uriHandler.openUri("https://github.com/Azeocy") },
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 56.dp),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
+                AboutSettingsRow(
+                    icon = Icons.TwoTone.Code,
+                    title = "上游开源项目（CyIME）",
+                    subtitle = "Cyletix · github.com/Cyletix/CyIME（GPL-3.0）",
+                    onClick = { uriHandler.openUri("https://github.com/Cyletix/CyIME") },
                     trailing = {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.OpenInNew,

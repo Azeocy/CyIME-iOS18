@@ -155,34 +155,14 @@ object AppUpdater {
     }
 
     /**
-     * 国内先查魔搭，海外先查 GitHub；一边连不上、被限流、没有内容，或者给的不比装着的新（魔搭同步晚了，A81），
-     * 就再查另一边，取版本大的。两边都失败才算失败。
+     * 修改版仅检查本分支 GitHub Releases（不查询上游 CyIME 的魔搭发布目录，避免误提示上游版本）。
      */
-    private fun fetchLatest(domestic: Boolean): AppRelease? {
-        var firstError: Exception? = null
-        var best: Pair<AppRelease, Boolean>? = null
-        for (fromModelScope in if (domestic) listOf(true, false) else listOf(false, true)) {
-            if (!AppUpdateCatalog.needsOtherSource(best?.first, BuildConfig.VERSION_NAME)) break
-            try {
-                val latest = fetchFrom(fromModelScope) ?: continue
-                best = AppUpdateCatalog.newerOf(best, latest to fromModelScope)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                FileLogger.w(TAG, "${if (fromModelScope) "魔搭" else "GitHub"} 查不到更新：${e.message}")
-                if (firstError == null) firstError = e
-            }
-        }
-        best?.let { (latest, fromModelScope) ->
-            // 作者的设备装的就是公开包（11-24）：自用版也照公开版下载安装，不另走一条路。
-            return AppUpdateCatalog.withMirror(latest, fromModelScope)
-        }
-        firstError?.let { throw it }
-        return null
+    private fun fetchLatest(@Suppress("UNUSED_PARAMETER") domestic: Boolean): AppRelease? {
+        return fetchFrom(fromModelScope = false)
     }
 
     private fun fetchFrom(fromModelScope: Boolean): AppRelease? {
-        val builder = Request.Builder().header("User-Agent", "CyIME/${BuildConfig.VERSION_NAME}")
+        val builder = Request.Builder().header("User-Agent", "18IME/${BuildConfig.VERSION_NAME}")
         if (fromModelScope) builder.url(AppUpdateCatalog.MODELSCOPE_RELEASES)
         else builder.url(AppUpdateCatalog.RELEASES_API)
             .header("Accept", "application/vnd.github+json")
