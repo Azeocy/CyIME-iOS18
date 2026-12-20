@@ -94,6 +94,7 @@ fun NumberKeyboardLayout(
     enterKeyText: String = "确定",
     isAsciiMode: Boolean = false,
     onCommitSymbol: ((String) -> Unit)? = null,
+    onLongPressEnter: (() -> Unit)? = null,
 ) {
     if (isJapaneseKana) {
         CompositionLocalProvider(LocalKeyboardPunctuation provides LocalKeyboardPunctuation.current?.copy(numberPanel = true)) {
@@ -138,6 +139,7 @@ fun NumberKeyboardLayout(
             isFloatingMode = isFloatingMode,
             enterKeyText = enterKeyText,
             onKeyPressDown = onKeyPressDown,
+            onLongPressEnter = onLongPressEnter,
             modifier = modifier,
         )
         return

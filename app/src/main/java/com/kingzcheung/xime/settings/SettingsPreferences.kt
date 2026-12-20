@@ -1184,30 +1184,39 @@ object SettingsPreferences {
      * - iOS 18 原生浅/深配色（跟随系统）、5dp 方形小圆角、平直顶边、3dp 贴边键宽；
      * - 26 键隐藏默认角标杂项并加宽底排空格；
      * - 九键启用两格高合并大回车（右列：退格 / 重输 / 大回车）；
-     * - 启用 44dp 底部「下巴」栏（左表情、中间留白滑移光标、右语音麦克风），并精简顶栏去重。
+     * - 启用 44dp 底部「下巴」栏（左地球仪、右语音麦克风），并精简顶栏去重；
+     * - v2 预设：默认「拼音显示在输入框」与「回车发送」（点按发送、长按换行）。
      */
     fun applyIos18ForkDefaults(context: Context) {
         val prefs = getPrefs(context)
-        if (prefs.getBoolean("ios18_fork_defaults_v1", false)) return
-        prefs.edit().apply {
-            if (!prefs.contains(KEY_KEYBOARD_THEME)) putString(KEY_KEYBOARD_THEME, com.kingzcheung.xime.ui.theme.Ios18Theme.ID)
-            if (!prefs.contains(KEY_DARK_MODE)) putInt(KEY_DARK_MODE, 2)
-            if (!prefs.contains(KEY_KEY_SHAPE)) putString(KEY_KEY_SHAPE, com.kingzcheung.xime.ui.theme.KeyShape.SQUARE.id)
-            if (!prefs.contains(KEY_ROUNDED_KEYBOARD_TOP)) putBoolean(KEY_ROUNDED_KEYBOARD_TOP, false)
-            if (!prefs.contains(KEY_WIDE_KEYS)) putBoolean(KEY_WIDE_KEYS, true)
-            if (!prefs.contains(KEY_SHOW_PRESS_BUBBLE)) putBoolean(KEY_SHOW_PRESS_BUBBLE, true)
-            if (!prefs.contains(KEY_SWIPE_UP_HINTS_ENABLED)) putBoolean(KEY_SWIPE_UP_HINTS_ENABLED, false)
-            if (!prefs.contains(KEY_SWIPE_DOWN_HINTS_ENABLED)) putBoolean(KEY_SWIPE_DOWN_HINTS_ENABLED, false)
-            if (!prefs.contains("qwerty_comma_key")) putBoolean("qwerty_comma_key", false)
-            if (!prefs.contains("qwerty_period_key_v2")) putBoolean("qwerty_period_key_v2", false)
-            if (!prefs.contains(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY)) {
-                putBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY, true)
-            }
-            if (!prefs.contains(KEY_BOTTOM_ROW_ENABLED)) putBoolean(KEY_BOTTOM_ROW_ENABLED, true)
-            if (!prefs.contains(KEY_BOTTOM_ROW_BUTTONS)) putString(KEY_BOTTOM_ROW_BUTTONS, "emoji,blank1,blank2,blank3,voice")
-            if (!prefs.contains(KEY_TOOLBAR_BUTTONS)) putString(KEY_TOOLBAR_BUTTONS, "schema,clipboard,edit,handwriting_lookup,settings")
-            putBoolean("ios18_fork_defaults_v1", true)
-        }.apply()
+        if (!prefs.getBoolean("ios18_fork_defaults_v1", false)) {
+            prefs.edit().apply {
+                if (!prefs.contains(KEY_KEYBOARD_THEME)) putString(KEY_KEYBOARD_THEME, com.kingzcheung.xime.ui.theme.Ios18Theme.ID)
+                if (!prefs.contains(KEY_DARK_MODE)) putInt(KEY_DARK_MODE, 2)
+                if (!prefs.contains(KEY_KEY_SHAPE)) putString(KEY_KEY_SHAPE, com.kingzcheung.xime.ui.theme.KeyShape.SQUARE.id)
+                if (!prefs.contains(KEY_ROUNDED_KEYBOARD_TOP)) putBoolean(KEY_ROUNDED_KEYBOARD_TOP, false)
+                if (!prefs.contains(KEY_WIDE_KEYS)) putBoolean(KEY_WIDE_KEYS, true)
+                if (!prefs.contains(KEY_SHOW_PRESS_BUBBLE)) putBoolean(KEY_SHOW_PRESS_BUBBLE, true)
+                if (!prefs.contains(KEY_SWIPE_UP_HINTS_ENABLED)) putBoolean(KEY_SWIPE_UP_HINTS_ENABLED, false)
+                if (!prefs.contains(KEY_SWIPE_DOWN_HINTS_ENABLED)) putBoolean(KEY_SWIPE_DOWN_HINTS_ENABLED, false)
+                if (!prefs.contains("qwerty_comma_key")) putBoolean("qwerty_comma_key", false)
+                if (!prefs.contains("qwerty_period_key_v2")) putBoolean("qwerty_period_key_v2", false)
+                if (!prefs.contains(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY)) {
+                    putBoolean(com.kingzcheung.xime.ui.keyboard.KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY, true)
+                }
+                if (!prefs.contains(KEY_BOTTOM_ROW_ENABLED)) putBoolean(KEY_BOTTOM_ROW_ENABLED, true)
+                if (!prefs.contains(KEY_BOTTOM_ROW_BUTTONS)) putString(KEY_BOTTOM_ROW_BUTTONS, "emoji,blank1,blank2,blank3,voice")
+                if (!prefs.contains(KEY_TOOLBAR_BUTTONS)) putString(KEY_TOOLBAR_BUTTONS, "schema,clipboard,edit,handwriting_lookup,settings")
+                putBoolean("ios18_fork_defaults_v1", true)
+            }.apply()
+        }
+        if (!prefs.getBoolean("ios18_fork_defaults_v2", false)) {
+            prefs.edit().apply {
+                putString(KEY_INPUT_TEXT_LOCATION, INPUT_TEXT_INPUT_BOX)
+                putBoolean(KEY_ENTER_SENDS, true)
+                putBoolean("ios18_fork_defaults_v2", true)
+            }.apply()
+        }
     }
 
     fun getKeyboardTheme(context: Context): String {

@@ -3098,6 +3098,12 @@ fun KeyboardView(
                             (callbacks.onCommitExactText ?: callbacks.onCommitText)?.invoke(sym)
                                 ?: callbacks.onKeyPress(sym, false)
                         },
+                        onLongPressEnter = {
+                            callbacks.onGestureAction?.invoke(
+                                com.kingzcheung.xime.keyboard.GestureAction.COMMAND,
+                                com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND,
+                            )
+                        },
                         onKeyPressDown = callbacks.onKeyPressDown,
                         isFloatingMode = state.isFloatingMode,
                         specialKeyTextColor = specialKeyTextColor,
@@ -4235,6 +4241,8 @@ private fun KeyboardBottomRowHost(
     if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID) {
         val iconTint = if (state.isDarkTheme) Color.White.copy(alpha = 0.88f) else Color(0xFF50555C)
         val cursorMove = if (LocalKeyboardInputPreferences.current.bottomLiftCursor) callbacks.onCursorMove else null
+        var globePressed by remember { mutableStateOf(false) }
+        var micPressed by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -4247,8 +4255,14 @@ private fun KeyboardBottomRowHost(
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .absoluteOffset(y = (-3).dp)
                     .pointerInput(state.isAsciiMode) {
                         detectTapGestures(
+                            onPress = {
+                                globePressed = true
+                                tryAwaitRelease()
+                                globePressed = false
+                            },
                             onTap = { callbacks.onKeyPress("ime_switch", state.isAsciiMode) },
                             onLongPress = { onIos18GlobeLongPress?.invoke() },
                         )
@@ -4259,8 +4273,8 @@ private fun KeyboardBottomRowHost(
                 Icon(
                     imageVector = Icons.Default.Language,
                     contentDescription = "切换语言（长按切换布局）",
-                    tint = iconTint,
-                    modifier = Modifier.size(26.dp),
+                    tint = iconTint.copy(alpha = if (globePressed) 0.42f else iconTint.alpha),
+                    modifier = Modifier.size(25.dp),
                 )
             }
             Box(
@@ -4272,8 +4286,14 @@ private fun KeyboardBottomRowHost(
             Box(
                 modifier = Modifier
                     .size(44.dp)
+                    .absoluteOffset(y = (-3).dp)
                     .pointerInput(Unit) {
                         detectTapGestures(
+                            onPress = {
+                                micPressed = true
+                                tryAwaitRelease()
+                                micPressed = false
+                            },
                             onTap = { callbacks.onVoiceStickyToggle?.invoke() },
                             onLongPress = { onIos18MicLongPress?.invoke() },
                         )
@@ -4284,8 +4304,9 @@ private fun KeyboardBottomRowHost(
                 Icon(
                     imageVector = Icons.Default.Mic,
                     contentDescription = "语音输入（长按打开菜单）",
-                    tint = if (state.voiceSticky) accentColor else iconTint,
-                    modifier = Modifier.size(26.dp),
+                    tint = (if (state.voiceSticky) accentColor else iconTint)
+                        .let { it.copy(alpha = if (micPressed) 0.42f else it.alpha) },
+                    modifier = Modifier.size(25.dp),
                 )
             }
         }

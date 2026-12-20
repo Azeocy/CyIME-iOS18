@@ -421,7 +421,8 @@ internal fun PanelDeleteKey(
             androidx.compose.material.icons.Icons.AutoMirrored.Filled.Backspace),
         onClick = { onSelect("delete") },
         onLongClick = if (onDeleteWhole == null) ({ onSelect("delete") }) else null,
-        onLongPressOnce = onDeleteWhole, distanceDelete = true, swipeText = "清空",
+        onLongPressOnce = onDeleteWhole, distanceDelete = true,
+        swipeText = if (com.kingzcheung.xime.ui.theme.LocalIos18Style.current) null else "清空",
         // 按键音和振动在按下时给，长按连删每一下也给，同 26 键删除键（11-21「符号页删除键没有按键声音」）。
         onPress = { if (onKeyPressDown != null) onKeyPressDown("delete") else onHapticFeedback?.invoke() },
         onRelease = { onKeyRelease?.invoke("delete") },

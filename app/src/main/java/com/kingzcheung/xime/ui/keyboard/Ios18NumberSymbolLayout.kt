@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.ui.theme.Ios18Theme
 
 /**
@@ -90,12 +91,16 @@ internal fun Ios18NumberSymbolLayout(
     isFloatingMode: Boolean,
     enterKeyText: String,
     onKeyPressDown: ((String) -> Unit)?,
+    onLongPressEnter: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var secondaryPage by remember { mutableStateOf(false) }
     val swipeBubble = rememberSwipeBubbleController()
     var keyboardBounds by remember { mutableStateOf(Rect(0f, 0f, 0f, 0f)) }
     val liveKeyboardBounds = remember { LiveBounds() }
+    val qwertySpacing = KeysConfigHelper.getKeyboardKeyConfig().spacingFor("qwerty")
+    val resolvedSpacingX = qwertySpacing.first?.dp ?: keySpacingX
+    val resolvedSpacingY = qwertySpacing.second?.dp ?: keySpacingY
 
     val row1 = when {
         !secondaryPage -> Ios18SymbolPages.ROW1_DIGITS
@@ -122,15 +127,15 @@ internal fun Ios18NumberSymbolLayout(
         policy = KeyVisualPolicy.Qwerty,
         allowShrink = isFloatingMode,
         applyGutter = true,
-        growthSpacing = keySpacingX?.value to keySpacingY?.value,
+        growthSpacing = resolvedSpacingX?.value to resolvedSpacingY?.value,
         widenKeys = LocalKeyboardInputPreferences.current.wideKeys,
     ) { bodyModifier ->
         CompositionLocalProvider(
             LocalKeyCornerRadius provides keyCornerRadius,
             LocalKeyboardPunctuation provides null,
             LocalKeyVisualPadding provides PaddingValues(
-                horizontal = keySpacingX ?: 2.dp,
-                vertical = keySpacingY ?: 2.dp,
+                horizontal = resolvedSpacingX ?: 2.dp,
+                vertical = resolvedSpacingY ?: 2.dp,
             ),
         ) {
             Box(
@@ -177,7 +182,7 @@ internal fun Ios18NumberSymbolLayout(
                                 backgroundColor = keyBackgroundColor,
                                 textColor = keyTextColor,
                                 modifier = Modifier.weight(1f).testTag("ios18-sym:$sym"),
-                                fontSize = 20.sp,
+                                fontSize = KeyboardKeyMetrics.LabelSize,
                                 onPress = { onKeyPressDown?.invoke(sym) },
                                 onSwipeStateChange = ::reportPress,
                                 shadowEnabled = shadowEnabled,
@@ -197,7 +202,7 @@ internal fun Ios18NumberSymbolLayout(
                                 backgroundColor = keyBackgroundColor,
                                 textColor = keyTextColor,
                                 modifier = Modifier.weight(1f).testTag("ios18-sym:$sym"),
-                                fontSize = 20.sp,
+                                fontSize = KeyboardKeyMetrics.LabelSize,
                                 onPress = { onKeyPressDown?.invoke(sym) },
                                 onSwipeStateChange = ::reportPress,
                                 shadowEnabled = shadowEnabled,
@@ -207,7 +212,7 @@ internal fun Ios18NumberSymbolLayout(
                         }
                     }
 
-                    // 第 3 排：#+= (或 123) | 6 个常用标点（英文 5 个） | 退格
+                    // 第 3 排：#+= (或 123) | 6 个常用标点（英文 5 个） | 退格（与 26 键 Shift/退格同宽对齐）
                     Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
                         KeyButton(
                             text = if (secondaryPage) "123" else "#+=",
@@ -215,13 +220,13 @@ internal fun Ios18NumberSymbolLayout(
                             backgroundColor = specialKeyBackgroundColor,
                             textColor = specialKeyTextColor,
                             fontSize = 15.sp,
-                            modifier = Modifier.weight(1.35f).testTag("ios18-sym-page-toggle"),
+                            modifier = Modifier.weight(1.5f).testTag("ios18-sym-page-toggle"),
                             onPress = { onKeyPressDown?.invoke("mode_change") },
                             shadowEnabled = shadowEnabled,
                             shadowElevation = shadowElevation,
                             shadowShapeRadius = shadowShapeRadius,
                         )
-                        Row(modifier = Modifier.weight(7.30f).fillMaxHeight()) {
+                        Row(modifier = Modifier.weight(7.0f).fillMaxHeight()) {
                             row3.forEach { sym ->
                                 val label = Ios18SymbolPages.displayLabel(sym)
                                 SwipeableKeyButton(
@@ -230,7 +235,7 @@ internal fun Ios18NumberSymbolLayout(
                                     backgroundColor = keyBackgroundColor,
                                     textColor = keyTextColor,
                                     modifier = Modifier.weight(1f).testTag("ios18-sym:$sym"),
-                                    fontSize = 21.sp,
+                                    fontSize = KeyboardKeyMetrics.LabelSize,
                                     onPress = { onKeyPressDown?.invoke(sym) },
                                     onSwipeStateChange = ::reportPress,
                                     shadowEnabled = shadowEnabled,
@@ -239,15 +244,26 @@ internal fun Ios18NumberSymbolLayout(
                                 )
                             }
                         }
-                        IconKeyButton(
+                        SwipeableIconKeyButton(
                             icon = rememberVectorPainter(Icons.AutoMirrored.Filled.Backspace),
                             onClick = { onKeyPress("delete") },
                             onLongClick = { onKeyPress("delete") },
                             backgroundColor = specialKeyBackgroundColor,
                             iconColor = specialKeyTextColor,
-                            contentDescription = "删除",
-                            modifier = Modifier.weight(1.35f).testTag("ios18-sym-delete"),
+                            modifier = Modifier.weight(1.5f).testTag("ios18-sym-delete")
+                                .semantics { contentDescription = "删除" },
+                            swipeText = null,
+                            onSwipe = { onKeyPress("clear_composition") },
                             onPress = { onKeyPressDown?.invoke("delete") },
+                            followSymbolSwipeDirection = true,
+                            upFeedback = KeyFlickFeedback.DELETE,
+                            swipeUpLabel = "上滑清空",
+                            downFeedback = KeyFlickFeedback.UNDO,
+                            swipeDownLabel = "下滑撤回",
+                            onSwipeUp = { onKeyPress("clear_all") },
+                            onSwipeDown = { onKeyPress("undo_clear") },
+                            distanceDelete = true,
+                            onSwipeStateChange = ::reportPress,
                             shadowEnabled = shadowEnabled,
                             shadowElevation = shadowElevation,
                             shadowShapeRadius = shadowShapeRadius,
@@ -294,6 +310,7 @@ internal fun Ios18NumberSymbolLayout(
                         ActionKeyButton(
                             text = enterKeyText,
                             onClick = { onKeyPress("enter") },
+                            onLongClick = enterLongPressNewline(enterKeyText, onLongPressEnter),
                             backgroundColor = specialKeyBackgroundColor,
                             textColor = specialKeyTextColor,
                             modifier = Modifier.weight(2.5f).testTag("ios18-sym-enter"),

@@ -764,7 +764,7 @@ fun KeyboardLayout(
                         iconColor = specialKeyTextColor,
                         modifier = keyModifier
                             .fillMaxHeight().testTag("qwerty-delete-key").semantics { contentDescription = "删除" },
-                        swipeText = "清空",
+                        swipeText = if (ios18Style) null else "清空",
                         onSwipe = { onKeyPress("clear_composition") },
                         onLongClick = { if (!shiftSlideTargets.ctrlBackspace()) onKeyPress("delete") },
                         onPress = { onKeyPressDown?.invoke("delete") },
@@ -2172,7 +2172,9 @@ internal fun ShiftCapsKeyButton(
             alpha = color.alpha)
     }
 
-    val colors = shiftKeyColors(backgroundColor, iconColor, accentColor, panelColor,
+    val colors = if (ios18Style && shiftMode != ShiftMode.OFF && !frostedGlass.enabled) {
+        KeyboardKeyColors(Color.White, Color.Black)
+    } else shiftKeyColors(backgroundColor, iconColor, accentColor, panelColor,
         frostedGlass, shiftMode, isPressed,
         legacyStateColor = if (isPressed) darkenColor(backgroundColor, 0.1f)
         else if (shiftMode == ShiftMode.CAPS) darkenColor(backgroundColor, 0.2f)

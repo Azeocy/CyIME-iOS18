@@ -268,7 +268,13 @@ private fun T9KeyboardSwipeOverlay(
         }
     }
 
+    val ios18Overlay = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
     fun processSwipeState(state: SwipeState, bounds: Rect) {
+        // iOS 18 九键按键本身宽大，点按不弹出巨大的放大气泡，保留长按选字气泡与拂动反馈。
+        if (ios18Overlay && state.isPressed && !state.isSwiping && !state.isLongPress && state.keyFlick == null) {
+            swipeBubble.update(SwipeState(), Rect.Zero)
+            return
+        }
         // 按键和键盘都按这一刻的位置算，见 [LiveBounds]。
         val origin = liveKeyboardBounds.current(keyboardBounds, "keyboard")
         val newState = if (state.isSwipeDown && state.swipeText != null) {
@@ -947,6 +953,7 @@ private fun T9ActionColumn(
             val composing = candidateState.value.let { it.isComposing || it.inputText.isNotEmpty() || it.preeditText.isNotEmpty() }
             if (composing || !ctrlTargets.ctrlBackspace()) onDelete()
         }
+        val ios18Action = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
         SwipeableIconKeyButton(
             icon = rememberVectorPainter(Icons.AutoMirrored.Filled.Backspace),
             onClick = ctrlDelete,
@@ -954,7 +961,7 @@ private fun T9ActionColumn(
             backgroundColor = specialKeyBackgroundColor,
             iconColor = specialKeyTextColor,
             modifier = Modifier.weight(1f).testTag("t9-delete-key").semantics { contentDescription = "删除" },
-            swipeText = if (compactMode) null else "清空",
+            swipeText = if (compactMode || ios18Action) null else "清空",
             onSwipe = { onKeyPress("clear_composition") },
             onPress = { onKeyPressDown?.invoke("delete") },
             followSymbolSwipeDirection = true,
@@ -1111,6 +1118,22 @@ internal fun T9MergedEnterKey(
 ) {
     val ios18 = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
     val enter = if (ios18 && !isIos18PrimaryAction(text)) LocalFunctionKeyColors.current else LocalEnterKeyColors.current
+    if (ios18) {
+        KeyButton(
+            text = text,
+            onClick = onClick,
+            backgroundColor = enter?.background ?: backgroundColor,
+            textColor = enter?.foreground ?: textColor,
+            modifier = modifier.semantics { contentDescription = text },
+            fontSize = 15.sp,
+            onPress = onPress,
+            onLongClick = onLongClick,
+            shadowEnabled = shadowEnabled,
+            shadowElevation = shadowElevation,
+            shadowShapeRadius = shadowShapeRadius,
+        )
+        return
+    }
     SwipeableIconKeyButton(
         icon = rememberVectorPainter(actionKeyIcon(text)),
         onClick = onClick,
@@ -1525,32 +1548,45 @@ internal fun ResetKey(
                 pressed = isPressed,
             ))), contentAlignment = Alignment.Center
     ) {
-        val contentScale = keyContentScale(maxWidth.value, maxHeight.value)
-        // 与退格键同一套：提示字 10 号、图标基准 FunctionIconSize（紧凑模式也不另缩小）。
-        val hintSize = 10f * adaptiveHintScale(contentScale)
-        val backspaceIconSize = keyIconSizeDp(maxWidth.value, maxHeight.value)
-        val hintOffset = KeyboardKeyMetrics.hintOffsetDp(maxHeight.value, hintSize, density.fontScale, contentScale)
-        Icon(
-            imageVector = Icons.Default.Refresh,
-            contentDescription = "重输",
-            tint = textColor,
-            modifier = Modifier.size((backspaceIconSize * ResetIconGlyphScale).dp)
-        )
-
-        // 键太矮放不下时只留图标，文字不能压在图标上。字形与退格同高，按退格的图标框判断，两键同时藏或同时显示。
-        if (!compactMode && !LocalKeyboardInputPreferences.current.hideFunctionKeyHints &&
-            KeyboardKeyMetrics.hintClearsIcon(hintOffset, hintSize, density.fontScale, backspaceIconSize)) {
+        if (ios18Style) {
             Text(
                 text = "重输",
-                color = keyHintColor(textColor, frostedGlass, 0.5f, LocalKeyboardInputPreferences.current.cornerHintOpacity),
-                fontSize = hintSize.sp,
-                lineHeight = (hintSize * 1.2f).sp,
+                color = textColor,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
                 fontWeight = FontWeight.Normal,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.offset(y = -hintOffset.dp),
-                fontFamily = AppFonts.keyLabelFontFamily
+                fontFamily = AppFonts.keyFontFamily,
             )
+        } else {
+            val contentScale = keyContentScale(maxWidth.value, maxHeight.value)
+            // 与退格键同一套：提示字 10 号、图标基准 FunctionIconSize（紧凑模式也不另缩小）。
+            val hintSize = 10f * adaptiveHintScale(contentScale)
+            val backspaceIconSize = keyIconSizeDp(maxWidth.value, maxHeight.value)
+            val hintOffset = KeyboardKeyMetrics.hintOffsetDp(maxHeight.value, hintSize, density.fontScale, contentScale)
+            Icon(
+                imageVector = Icons.Default.Refresh,
+                contentDescription = "重输",
+                tint = textColor,
+                modifier = Modifier.size((backspaceIconSize * ResetIconGlyphScale).dp)
+            )
+
+            // 键太矮放不下时只留图标，文字不能压在图标上。字形与退格同高，按退格的图标框判断，两键同时藏或同时显示。
+            if (!compactMode && !LocalKeyboardInputPreferences.current.hideFunctionKeyHints &&
+                KeyboardKeyMetrics.hintClearsIcon(hintOffset, hintSize, density.fontScale, backspaceIconSize)) {
+                Text(
+                    text = "重输",
+                    color = keyHintColor(textColor, frostedGlass, 0.5f, LocalKeyboardInputPreferences.current.cornerHintOpacity),
+                    fontSize = hintSize.sp,
+                    lineHeight = (hintSize * 1.2f).sp,
+                    fontWeight = FontWeight.Normal,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.offset(y = -hintOffset.dp),
+                    fontFamily = AppFonts.keyLabelFontFamily
+                )
+            }
         }
     }
 }

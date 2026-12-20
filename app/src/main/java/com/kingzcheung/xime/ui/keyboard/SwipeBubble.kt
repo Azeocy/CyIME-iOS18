@@ -38,6 +38,7 @@ private val BubbleScreenMargin = KeyboardKeyMetrics.LongPressMenuMargin
 
 private val bubblePath = Path()
 private val bubbleFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+private val bubbleStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 private val bubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 private val bubbleMeasurePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 private val bubbleBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -250,7 +251,10 @@ internal fun measureSwipeBubble(swipeState: SwipeState, keyBounds: Rect, keyBack
     val screenMarginPx = with(density) { BubbleScreenMargin.toPx() }
     val keyWidthPx = keyWidth
     // Same look as the kana flick disc: a single choice is a round bubble, several form a capsule.
-    val minBodyWidthPx = if (ios18Teardrop && !isLongPressMode) maxOf(keyWidthPx * 1.52f, bodyHeightPx * 0.96f) else bodyHeightPx
+    val minBodyWidthPx = if (ios18Teardrop && !isLongPressMode) {
+        val flared = minOf(keyWidthPx * 1.48f, keyWidthPx + with(density) { 18.dp.toPx() } * bubbleScale)
+        maxOf(flared, bodyHeightPx * 0.92f)
+    } else bodyHeightPx
     val shadowRadiusPx = with(density) { (if (isLongPressMode) 8.dp else 4.dp).toPx() } * bubbleScale
 
     val accentArgb = accentColor.toArgb()
@@ -422,6 +426,13 @@ internal fun paintSwipeBubble(canvas: android.graphics.Canvas, data: BubbleDrawD
             bubblePath.quadTo(bodyLeft, 0f, bodyLeft + topR, 0f)
             bubblePath.close()
             canvas.drawPath(bubblePath, bubbleFillPaint)
+            // 浅色白弹窗压在相邻白键帽上时用极细描边分离层次，深色下轻提亮轮廓，更贴近 iOS 18 原生质感。
+            val bgLum = androidx.core.graphics.ColorUtils.calculateLuminance(data.bgColor)
+            val strokeColor = if (bgLum > 0.5) android.graphics.Color.argb(0x1E, 0, 0, 0)
+                else android.graphics.Color.argb(0x22, 0xFF, 0xFF, 0xFF)
+            bubbleStrokePaint.color = fade(strokeColor, alpha)
+            bubbleStrokePaint.strokeWidth = maxOf(1f, data.shadowRadiusPx * 0.14f)
+            canvas.drawPath(bubblePath, bubbleStrokePaint)
         } else {
             canvas.drawRoundRect(bodyLeft, 0f, bodyRight, data.bodyHeightPx, radius, radius, bubbleFillPaint)
 
@@ -502,7 +513,7 @@ internal fun paintSwipeBubble(canvas: android.graphics.Canvas, data: BubbleDrawD
             canvas.save()
             canvas.clipRect(bodyLeft, 0f, bodyRight, data.bodyHeightPx)
             bubbleTextPaint.color = fade(data.textColor, alpha)
-            bubbleTextPaint.textSize = if (useIos18Teardrop) data.selectedFontSizePx * 1.32f else data.selectedFontSizePx
+            bubbleTextPaint.textSize = if (useIos18Teardrop) data.selectedFontSizePx * 1.28f else data.selectedFontSizePx
             bubbleTextPaint.textAlign = Paint.Align.CENTER
             bubbleTextPaint.typeface = data.keyLabelTypeface
             bubbleTextPaint.isFakeBoldText = !useIos18Teardrop

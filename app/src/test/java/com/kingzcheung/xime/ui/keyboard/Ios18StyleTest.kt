@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.theme.Ios18Theme
 import com.kingzcheung.xime.ui.theme.KeyboardThemes
 import org.junit.Assert.assertEquals
@@ -16,6 +17,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -95,5 +97,29 @@ class Ios18StyleTest {
             paintSwipeBubble(canvas, data)
             paintSwipeBubble(canvas, data.copy(alpha = 0.5f))
         }
+    }
+
+    @Test
+    fun ios18ForkDefaultsEnableInputBoxPreeditAndEnterSends() {
+        val context = RuntimeEnvironment.getApplication()
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        prefs.edit().clear().commit()
+
+        SettingsPreferences.applyIos18ForkDefaults(context)
+        assertEquals(SettingsPreferences.INPUT_TEXT_INPUT_BOX, SettingsPreferences.getInputTextLocation(context))
+        assertTrue(SettingsPreferences.isEnterSendsEnabled(context))
+
+        // Respect manual user overrides after migration has run
+        SettingsPreferences.setEnterSendsEnabled(context, false)
+        SettingsPreferences.setInputTextLocation(context, SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR)
+        SettingsPreferences.applyIos18ForkDefaults(context)
+        assertFalse(SettingsPreferences.isEnterSendsEnabled(context))
+        assertEquals(SettingsPreferences.INPUT_TEXT_CANDIDATE_BAR, SettingsPreferences.getInputTextLocation(context))
+
+        // Upgrading from v1 migrates both defaults once
+        prefs.edit().clear().putBoolean("ios18_fork_defaults_v1", true).commit()
+        SettingsPreferences.applyIos18ForkDefaults(context)
+        assertEquals(SettingsPreferences.INPUT_TEXT_INPUT_BOX, SettingsPreferences.getInputTextLocation(context))
+        assertTrue(SettingsPreferences.isEnterSendsEnabled(context))
     }
 }
