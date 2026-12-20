@@ -47,11 +47,11 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
-        android:icon="@mipmap/cyime_launcher_facet"
+        android:icon="@mipmap/cyime_launcher_ios18"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config"
-        android:roundIcon="@mipmap/cyime_launcher_facet"
+        android:roundIcon="@mipmap/cyime_launcher_ios18"
         android:supportsRtl="true"
         android:theme="@style/Theme.Xime"
         tools:targetApi="31">
@@ -129,7 +129,7 @@
         <activity-alias android:name="com.kingzcheung.xime.launcher.IconOriginal"
             android:targetActivity="com.kingzcheung.xime.MainActivity"
             android:enabled="true" android:exported="true"
-            android:icon="@mipmap/cyime_launcher_facet" android:label="@string/app_name">
+            android:icon="@mipmap/cyime_launcher_ios18" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -175,7 +175,7 @@
         <activity-alias android:name="com.kingzcheung.xime.launcher.IconOriginalBare"
             android:targetActivity="com.kingzcheung.xime.MainActivity"
             android:enabled="false" android:exported="true"
-            android:icon="@drawable/cyime_launcher_bare_facet" android:label="@string/app_name">
+            android:icon="@drawable/cyime_launcher_ios18_bare" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -445,7 +445,7 @@
             android:name="com.kingzcheung.xime.service.XimeInputMethodService"
             android:directBootAware="true"
             android:exported="true"
-            android:label="CyIME"
+            android:label="18输入法"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />

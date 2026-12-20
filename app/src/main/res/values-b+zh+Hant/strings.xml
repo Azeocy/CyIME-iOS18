@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_title">CyIME 設定</string>
+    <string name="settings_title">18輸入法 設定</string>
     <string name="section_model_download">模型下載</string>
     <string name="item_wait_wifi_title">等連上 Wi-Fi 再下載模型</string>
     <string name="item_wait_wifi_summary">語音、聯想、手寫等模型共約 %1$s。目前使用行動數據，點選繼續下載</string>
