@@ -4,24 +4,32 @@ val manifestOutput = layout.buildDirectory.dir("generated/rime-manifest")
 val roots = listOf(
     "rime_ice" to layout.buildDirectory.dir("generated/chinese-assets/rime_ice").get().asFile,
     "rime_chinese" to file("src/main/assets/rime_chinese"),
-    "rime_chinese" to layout.buildDirectory.dir("generated/stroke-assets/rime_chinese").get().asFile,
-    "rime_chinese" to layout.buildDirectory.dir("generated/cangjie-assets/rime_chinese").get().asFile,
-    "rime_japanese" to file("src/main/assets/rime_japanese"),
-    "rime_letters" to file("src/main/assets/rime_letters"),
 )
-// The elder package leaves the Japanese and the letter-language (Spanish, German…) assets out of the APK, so out of the manifest too.
+// 18输入法已剔除日语、小语种、笔画、仓颉、注音与辅助码资产，清单必须与 APK 实际打包资产严格一致。
+val excludedRimeChineseFiles = setOf(
+    "t9_sentence.onnx",
+    "stroke_phrase.dict.yaml",
+    "stroke.dict.yaml",
+    "stroke.schema.yaml",
+)
 val elder = providers.gradleProperty("elderEdition").orNull == "true"
 val prepareRimeManifest by tasks.registering {
-    dependsOn("prepareChineseDictionaries", "prepareStrokeDictionary", "prepareCangjieDictionary", "prepareJapaneseDictionaries")
+    dependsOn("prepareChineseDictionaries")
     inputs.property("elder", elder)
     inputs.files(roots.map { it.second })
     outputs.dir(manifestOutput)
     doLast {
         val entries = sortedMapOf<String, String>()
-        for ((assetRoot, root) in roots) if (!(elder && assetRoot in setOf("rime_japanese", "rime_letters"))) root.walkTopDown().filter { it.isFile }.forEach { source ->
+        for ((assetRoot, root) in roots) root.walkTopDown().filter { it.isFile }.forEach { source ->
             val relative = source.relativeTo(root).invariantSeparatorsPath
-            // 长句重排已停用，两种包都不带这个模型（与 build.gradle.kts 的资源忽略规则一致）。
-            if (assetRoot == "rime_chinese" && relative == "t9_sentence.onnx") return@forEach
+            if (assetRoot == "rime_chinese" && (
+                relative in excludedRimeChineseFiles ||
+                relative.startsWith("cyime_cangjie.") ||
+                relative.startsWith("cyime_quick.") ||
+                relative.startsWith("cyime_zhuyin") ||
+                relative.startsWith("lua/cyime_zhuyin") ||
+                (relative.startsWith("cyime_aux_") && relative.endsWith(".dict.yaml"))
+            )) return@forEach
             if (relative.endsWith(".md") || relative.startsWith("LICENSE") || relative.endsWith(".custom.yaml")) return@forEach
             // Optional layouts are installed only when missing; a user's edited schema stays theirs.
             if (assetRoot == "rime_ice" && relative in setOf("pinyin_qwjrtk.schema.yaml", "pinyin_cyletix10.schema.yaml", "pinyin_colemak.schema.yaml", "pinyin_typewise.schema.yaml")) return@forEach

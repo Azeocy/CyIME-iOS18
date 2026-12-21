@@ -8,7 +8,7 @@
     <string name="settings_title">18输入法 设置</string>
     <string name="section_model_download">模型下载</string>
     <string name="item_wait_wifi_title">等连上 Wi-Fi 再下载模型</string>
-    <string name="item_wait_wifi_summary">语音、联想、手写等模型共约 %1$s。当前使用移动数据，点击继续下载</string>
+    <string name="item_wait_wifi_summary">语音与联想模型共约 %1$s。当前使用移动数据，点击继续下载</string>
     <string name="status_wait_wifi">等 Wi-Fi</string>
     <string name="section_setup">配置选择</string>
     <string name="item_enable_ime_title">启用输入法</string>
@@ -23,7 +23,7 @@
     <string name="action_clear">清除</string>
     <string name="section_input">输入</string>
     <string name="item_languages_title">语言与方案</string>
-    <string name="item_languages_summary">全拼、双拼、九键与模糊音</string>
+    <string name="item_languages_summary">中英文输入、模糊音与拼音纠错</string>
     <string name="item_layouts_title">键盘布局</string>
     <string name="item_layouts_summary">26 键、九键、回车发送与键盘尺寸</string>
     <string name="item_gestures_title">按键与手势</string>

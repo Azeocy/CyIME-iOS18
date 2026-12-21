@@ -236,23 +236,124 @@ class Ios18StyleTest {
     }
 
     @Test
-    fun ios18GlobeLongPressIs300msAndT9GridEnlargedWithSeparateZeroKey() {
+    fun ios18GlobeLongPressIs300msAndNativeT9UsesBalancedFiveColumnLightWeight() {
         assertEquals(300L, IOS18_GLOBE_LONG_PRESS_MS)
-        val ios18Total = IOS18_T9_SIDE_WEIGHT + IOS18_T9_MAIN_WEIGHT + IOS18_T9_ACTION_WEIGHT
-        val defaultTotal = NineGridFrame.SIDE + NineGridFrame.MAIN + NineGridFrame.ACTION
-        val ios18MainShare = IOS18_T9_MAIN_WEIGHT / ios18Total
-        val defaultMainShare = NineGridFrame.MAIN / defaultTotal
-        assertTrue(
-            "Expected iOS 18 T9 center share ($ios18MainShare) > default ($defaultMainShare)",
-            ios18MainShare > defaultMainShare,
+        assertEquals(
+            5.0f,
+            IOS18_T9_LEFT_COL_WEIGHT + IOS18_T9_MAIN_COL_WEIGHT + IOS18_T9_RIGHT_COL_WEIGHT,
+            0.001f,
         )
-        assertTrue(IOS18_T9_SIDE_WEIGHT / ios18Total < NineGridFrame.SIDE / defaultTotal)
-        assertTrue(IOS18_T9_MAIN_ROW_WEIGHT > IOS18_T9_BOTTOM_ROW_WEIGHT)
+        assertEquals(IOS18_T9_LEFT_COL_WEIGHT, IOS18_T9_RIGHT_COL_WEIGHT, 0.001f)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.Light, IOS18_T9_FONT_WEIGHT)
 
         val context = RuntimeEnvironment.getApplication()
-        val prefs = SettingsPreferences.getPrefsPublic(context)
-        prefs.edit().clear().commit()
+        val notes = com.kingzcheung.xime.update.ReleaseNotes.load(context)
+        assertTrue("Expected bundled 18输入法 release notes", notes.isNotEmpty())
+        assertTrue(
+            "Bundled release notes must exclude upstream CyIME 1.x versions",
+            notes.none { it.version.startsWith("1.") },
+        )
+        assertEquals("0.0.6", com.kingzcheung.xime.update.AppUpdateCatalog.versionOfApk("18IME-0.0.6-arm64-v8a.apk"))
+    }
+
+    @Test
+    fun ios18IdleStarterWordsShowInChatAndHideInSearchOrLauncher() {
+        assertTrue(IOS18_IDLE_STARTER_WORDS.size >= 10)
+        assertEquals(listOf("我", "你", "那", "去", "等", "好"), IOS18_IDLE_STARTER_WORDS.take(6))
+
+        // 常规聊天软件文本框：展示空闲常用词
+        assertFalse(
+            isIos18SearchOrSpecialField(
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND,
+                inputType = android.text.InputType.TYPE_CLASS_TEXT,
+                packageName = "com.tencent.mm",
+                hintText = "发消息...",
+                enterKeyText = "发送",
+                isAddressField = false,
+                isSecret = false,
+            ),
+        )
+        // 桌面下滑/上滑搜索 APP：自动隐藏
+        assertTrue(
+            isIos18SearchOrSpecialField(
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+                inputType = android.text.InputType.TYPE_CLASS_TEXT,
+                packageName = "com.bbk.launcher2",
+                hintText = "",
+                enterKeyText = "完成",
+                isAddressField = false,
+                isSecret = false,
+            ),
+        )
+        assertTrue(
+            isIos18SearchOrSpecialField(
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE,
+                inputType = android.text.InputType.TYPE_CLASS_TEXT,
+                packageName = "com.miui.home",
+                hintText = "",
+                enterKeyText = "换行",
+                isAddressField = false,
+                isSecret = false,
+            ),
+        )
+        // 搜索框 / 密码框 / 网址框：自动隐藏
+        assertTrue(
+            isIos18SearchOrSpecialField(
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH,
+                inputType = android.text.InputType.TYPE_CLASS_TEXT,
+                packageName = "com.ss.android.ugc.aweme",
+                hintText = "搜索",
+                enterKeyText = "搜索",
+                isAddressField = false,
+                isSecret = false,
+            ),
+        )
+        assertTrue(
+            isIos18SearchOrSpecialField(
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE,
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                packageName = "com.example.app",
+                hintText = "",
+                enterKeyText = "完成",
+                isAddressField = false,
+                isSecret = true,
+            ),
+        )
+    }
+
+    @Test
+    fun ios18ForkDefaultsEnableOneTapBackspaceDeleteAndIos18Sound() {
+        val context = RuntimeEnvironment.getApplication()
         SettingsPreferences.applyIos18ForkDefaults(context)
-        assertFalse(prefs.getBoolean(KeyboardInputPreferences.T9_MERGE_ZERO_ENTER_KEY, true))
+        assertTrue(SettingsPreferences.isDeleteSkipsAssociation(context))
+        assertEquals(
+            com.kingzcheung.xime.service.FeedbackManager.SOUND_STYLE_IOS18,
+            com.kingzcheung.xime.service.FeedbackManager.resolveKeySoundStyle(null, hardware = false),
+        )
+        assertEquals(
+            com.kingzcheung.xime.service.FeedbackManager.SOUND_STYLE_IOS18,
+            SettingsPreferences.getPrefsPublic(context).getString(
+                com.kingzcheung.xime.service.FeedbackManager.KEY_SOUND_STYLE,
+                null,
+            ),
+        )
+    }
+
+    @Test
+    fun ios18FastSetupUsesOnlyPinyinAndT9AndManifestMatchesBundledAssets() {
+        assertEquals(
+            listOf("rime_ice", "t9_pinyin"),
+            com.kingzcheung.xime.settings.CyimeInputDefaults.firstDefaults(freshInstall = true),
+        )
+        assertFalse(com.kingzcheung.xime.settings.CyimeInputDefaults.addsDoublePinyinToBar(freshInstall = true, guideWillAsk = false))
+
+        val context = RuntimeEnvironment.getApplication()
+        val manifest = context.assets.open("rime-bundled-manifest.tsv").bufferedReader().use { it.readText() }
+        assertTrue(manifest.isNotBlank())
+        val lines = manifest.lineSequence().filter { it.isNotBlank() }.toList()
+        assertTrue(
+            "Manifest must not reference stripped rime_japanese/rime_letters assets",
+            lines.none { "\trime_japanese/" in it || "\trime_letters/" in it },
+        )
     }
 }

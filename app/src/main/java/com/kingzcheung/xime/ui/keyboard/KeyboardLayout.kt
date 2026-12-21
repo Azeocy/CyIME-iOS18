@@ -1290,62 +1290,25 @@ fun KeyboardLayout(
                             .weight(1f),
                     ) {
                         if (ios18Style && !splitKeyboard && !zhuyin && !honeycomb && !fourteenKey && !(isVoiceMode && !isVoiceSticky)) {
-                            // iOS 18 原生四键底排：123 | 表情 | 空格 | 搜索/换行/发送
-                            KeyButton(
-                                text = "123",
-                                fontSize = 15.sp,
-                                onClick = { onKeyPress("number") },
-                                onPress = { onKeyPressDown?.invoke("mode_change") },
-                                backgroundColor = specialKeyBackgroundColor,
-                                textColor = specialKeyTextColor,
-                                modifier = Modifier.weight(1.25f).testTag("ios18-123-key"),
-                                shadowEnabled = shadowEnabled,
-                                shadowElevation = shadowElevation,
-                                shadowShapeRadius = shadowShapeRadius,
-                            )
-                            IconKeyButton(
-                                icon = rememberVectorPainter(androidx.compose.material.icons.Icons.Default.EmojiEmotions),
-                                onClick = { onKeyPress("emoji") },
-                                onPress = { onKeyPressDown?.invoke("emoji") },
-                                backgroundColor = specialKeyBackgroundColor,
-                                iconColor = specialKeyTextColor,
-                                contentDescription = "表情",
-                                modifier = Modifier.weight(1.25f).testTag("ios18-emoji-key"),
-                                shadowEnabled = shadowEnabled,
-                                shadowElevation = shadowElevation,
-                                shadowShapeRadius = shadowShapeRadius,
-                            )
-                            SpaceKey(
+                            Ios18QwertyBottomRow(
                                 schemaName = schemaName,
+                                enterKeyText = enterKeyText,
                                 isAsciiMode = isAsciiMode,
                                 isSttEnabled = isSttEnabled,
                                 isVoiceMode = isVoiceMode,
                                 voiceSticky = isVoiceSticky,
                                 keyBackgroundColor = keyBackgroundColor,
                                 keyTextColor = keyTextColor,
+                                specialKeyBackgroundColor = specialKeyBackgroundColor,
+                                specialKeyTextColor = specialKeyTextColor,
                                 shadowEnabled = shadowEnabled,
                                 shadowElevation = shadowElevation,
                                 shadowShapeRadius = shadowShapeRadius,
-                                modifier = Modifier.weight(5.0f),
                                 onKeyPress = onKeyPress,
                                 onKeyPressDown = onKeyPressDown,
                                 onKeyRelease = onKeyRelease,
                                 onVoiceModeChange = onVoiceModeChange,
-                            )
-                            ActionKeyButton(
-                                text = enterKeyText,
-                                onClick = { onKeyPress("enter") },
-                                backgroundColor = specialKeyBackgroundColor,
-                                textColor = specialKeyTextColor,
-                                modifier = Modifier.weight(2.5f).testTag("qwerty-enter-key"),
-                                onPress = { onKeyPressDown?.invoke("enter") },
-                                onRelease = { onKeyRelease?.invoke("enter") },
-                                shadowEnabled = shadowEnabled,
-                                shadowElevation = shadowElevation,
-                                shadowShapeRadius = shadowShapeRadius,
-                                onLongClick = enterLongPressNewline(enterKeyText) {
-                                    onGestureAction(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND)
-                                },
+                                onGestureAction = onGestureAction,
                             )
                         } else {
                         if (isVoiceMode && !isVoiceSticky) {
@@ -1725,46 +1688,22 @@ fun KeyboardLayout(
                                 )
                             }
 
-                            // 回车 — 硬编码。按住 !@# 时另一根手指点回车、或从 !@# 拖到回车上松手：Ctrl+回车，发送（用户 11-03）。
-                            // 按住 Shift 点回车、或从 Shift 拖到回车上松手：Shift+回车，换行（用户 11-04）。
-                            // 只认手指按着的 Shift：自动大写、单次大写、大写锁定时的回车照常（不把句首回车变成换行）。
-                            // 和字母键同一种登记：位置记成状态，每次重组都按当前位置登记到当前这块键盘的目标里，
-                            // 不靠某一次布局回调（键盘重建、目标换了一份时回车不会漏登记）；id 每个回车键各一个，别的键盘撤销不到它。
-                            val enterTargetId = remember { Any() }
-                            var enterBounds by remember { mutableStateOf(Rect.Zero) }
-                            val shiftEnter: () -> Unit = {
-                                onGestureAction(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND)
-                            }
-                            DisposableEffect(shiftSlideTargets) { onDispose { shiftSlideTargets.remove(enterTargetId) } }
-                            androidx.compose.runtime.SideEffect {
-                                if (enterBounds != Rect.Zero) shiftSlideTargets.putEnter(enterTargetId, enterBounds, shiftEnter)
-                            }
-                            val shiftHeldForEnter by remember(viewModel, ios18Style) {
-                                if (ios18Style) kotlinx.coroutines.flow.flowOf(false)
-                                else viewModel.shiftMode.map { it == ShiftMode.HELD }.distinctUntilChanged()
-                            }.collectAsStateWithLifecycle(initialValue = false)
-                            ActionKeyButton(
-                                text = heldEnterText(enterKeyText, shiftSlideTargets.ctrlFaces, shiftHeldForEnter),
-                                onClick = {
-                                    if (!shiftSlideTargets.ctrlEnter()) {
-                                        if (viewModel.shiftMode.value == ShiftMode.HELD) {
-                                            // 算用过 Shift：松开 Shift 不再当点按切大小写。
-                                            viewModel.onCharacterTyped()
-                                            shiftEnter()
-                                        } else onKeyPress("enter")
-                                    }
-                                },
-                                backgroundColor = specialKeyBackgroundColor,
-                                textColor = specialKeyTextColor,
-                                modifier = Modifier.weight(bottom.enter).testTag("qwerty-enter-key")
-                                    .onGloballyPositioned { enterBounds = dragSpace.bounds(it) },
-                                onPress = { onKeyPressDown?.invoke("enter") },
-                                onRelease = { onKeyRelease?.invoke("enter") },
+                            StandardQwertyEnterKey(
+                                enterKeyText = enterKeyText,
+                                weight = bottom.enter,
+                                ios18Style = ios18Style,
+                                viewModel = viewModel,
+                                shiftSlideTargets = shiftSlideTargets,
+                                dragSpace = dragSpace,
+                                specialKeyBackgroundColor = specialKeyBackgroundColor,
+                                specialKeyTextColor = specialKeyTextColor,
                                 shadowEnabled = shadowEnabled,
                                 shadowElevation = shadowElevation,
                                 shadowShapeRadius = shadowShapeRadius,
-                                // 「回车发送」时长按换行（#169）；按着 !@# 时照旧 Ctrl+回车。
-                                onLongClick = enterLongPressNewline(enterKeyText) { if (!shiftSlideTargets.ctrlEnter()) shiftEnter() },
+                                onKeyPress = onKeyPress,
+                                onKeyPressDown = onKeyPressDown,
+                                onKeyRelease = onKeyRelease,
+                                onGestureAction = onGestureAction,
                             )
                         }
                         }
@@ -1796,6 +1735,140 @@ fun KeyboardLayout(
     }
     }
     }
+}
+
+@Composable
+private fun RowScope.Ios18QwertyBottomRow(
+    schemaName: String,
+    enterKeyText: String,
+    isAsciiMode: Boolean,
+    isSttEnabled: Boolean,
+    isVoiceMode: Boolean,
+    voiceSticky: Boolean,
+    keyBackgroundColor: Color,
+    keyTextColor: Color,
+    specialKeyBackgroundColor: Color,
+    specialKeyTextColor: Color,
+    shadowEnabled: Boolean,
+    shadowElevation: Dp,
+    shadowShapeRadius: Dp,
+    onKeyPress: (String) -> Unit,
+    onKeyPressDown: ((String) -> Unit)?,
+    onKeyRelease: ((String) -> Unit)?,
+    onVoiceModeChange: ((Boolean) -> Unit)?,
+    onGestureAction: (GestureAction, String) -> Unit,
+) {
+    // iOS 18 原生四键底排：123 | 表情 | 空格 | 搜索/换行/发送
+    KeyButton(
+        text = "123",
+        fontSize = 15.sp,
+        onClick = { onKeyPress("number") },
+        onPress = { onKeyPressDown?.invoke("mode_change") },
+        backgroundColor = specialKeyBackgroundColor,
+        textColor = specialKeyTextColor,
+        modifier = Modifier.weight(1.25f).testTag("ios18-123-key"),
+        shadowEnabled = shadowEnabled,
+        shadowElevation = shadowElevation,
+        shadowShapeRadius = shadowShapeRadius,
+    )
+    IconKeyButton(
+        icon = rememberVectorPainter(androidx.compose.material.icons.Icons.Default.EmojiEmotions),
+        onClick = { onKeyPress("emoji") },
+        onPress = { onKeyPressDown?.invoke("emoji") },
+        backgroundColor = specialKeyBackgroundColor,
+        iconColor = specialKeyTextColor,
+        contentDescription = "表情",
+        modifier = Modifier.weight(1.25f).testTag("ios18-emoji-key"),
+        shadowEnabled = shadowEnabled,
+        shadowElevation = shadowElevation,
+        shadowShapeRadius = shadowShapeRadius,
+    )
+    SpaceKey(
+        schemaName = schemaName,
+        isAsciiMode = isAsciiMode,
+        isSttEnabled = isSttEnabled,
+        isVoiceMode = isVoiceMode,
+        voiceSticky = voiceSticky,
+        keyBackgroundColor = keyBackgroundColor,
+        keyTextColor = keyTextColor,
+        shadowEnabled = shadowEnabled,
+        shadowElevation = shadowElevation,
+        shadowShapeRadius = shadowShapeRadius,
+        modifier = Modifier.weight(5.0f),
+        onKeyPress = onKeyPress,
+        onKeyPressDown = onKeyPressDown,
+        onKeyRelease = onKeyRelease,
+        onVoiceModeChange = onVoiceModeChange,
+    )
+    ActionKeyButton(
+        text = enterKeyText,
+        onClick = { onKeyPress("enter") },
+        backgroundColor = specialKeyBackgroundColor,
+        textColor = specialKeyTextColor,
+        modifier = Modifier.weight(2.5f).testTag("qwerty-enter-key"),
+        onPress = { onKeyPressDown?.invoke("enter") },
+        onRelease = { onKeyRelease?.invoke("enter") },
+        shadowEnabled = shadowEnabled,
+        shadowElevation = shadowElevation,
+        shadowShapeRadius = shadowShapeRadius,
+        onLongClick = enterLongPressNewline(enterKeyText) {
+            onGestureAction(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND)
+        },
+    )
+}
+
+@Composable
+private fun RowScope.StandardQwertyEnterKey(
+    enterKeyText: String,
+    weight: Float,
+    ios18Style: Boolean,
+    viewModel: KeyboardViewModel,
+    shiftSlideTargets: ShiftSlideTargets,
+    dragSpace: KeyDragSpace,
+    specialKeyBackgroundColor: Color,
+    specialKeyTextColor: Color,
+    shadowEnabled: Boolean,
+    shadowElevation: Dp,
+    shadowShapeRadius: Dp,
+    onKeyPress: (String) -> Unit,
+    onKeyPressDown: ((String) -> Unit)?,
+    onKeyRelease: ((String) -> Unit)?,
+    onGestureAction: (GestureAction, String) -> Unit,
+) {
+    val enterTargetId = remember { Any() }
+    var enterBounds by remember { mutableStateOf(Rect.Zero) }
+    val shiftEnter: () -> Unit = {
+        onGestureAction(GestureAction.COMMAND, com.kingzcheung.xime.keyboard.CtrlShortcuts.SHIFT_ENTER_COMMAND)
+    }
+    DisposableEffect(shiftSlideTargets) { onDispose { shiftSlideTargets.remove(enterTargetId) } }
+    androidx.compose.runtime.SideEffect {
+        if (enterBounds != Rect.Zero) shiftSlideTargets.putEnter(enterTargetId, enterBounds, shiftEnter)
+    }
+    val shiftHeldForEnter by remember(viewModel, ios18Style) {
+        if (ios18Style) kotlinx.coroutines.flow.flowOf(false)
+        else viewModel.shiftMode.map { it == ShiftMode.HELD }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    ActionKeyButton(
+        text = heldEnterText(enterKeyText, shiftSlideTargets.ctrlFaces, shiftHeldForEnter),
+        onClick = {
+            if (!shiftSlideTargets.ctrlEnter()) {
+                if (viewModel.shiftMode.value == ShiftMode.HELD) {
+                    viewModel.onCharacterTyped()
+                    shiftEnter()
+                } else onKeyPress("enter")
+            }
+        },
+        backgroundColor = specialKeyBackgroundColor,
+        textColor = specialKeyTextColor,
+        modifier = Modifier.weight(weight).testTag("qwerty-enter-key")
+            .onGloballyPositioned { enterBounds = dragSpace.bounds(it) },
+        onPress = { onKeyPressDown?.invoke("enter") },
+        onRelease = { onKeyRelease?.invoke("enter") },
+        shadowEnabled = shadowEnabled,
+        shadowElevation = shadowElevation,
+        shadowShapeRadius = shadowShapeRadius,
+        onLongClick = enterLongPressNewline(enterKeyText) { if (!shiftSlideTargets.ctrlEnter()) shiftEnter() },
+    )
 }
 
 @Composable

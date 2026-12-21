@@ -147,12 +147,17 @@ object AppInfo {
             url = "https://github.com/BYVoid/OpenCC"
         ),
         LicenseItem(
-            name = "KaTeX",
-            license = "MIT",
-            url = "https://github.com/KaTeX/KaTeX"
+            name = "AndroidLiquidGlass (Kyant0/backdrop)",
+            license = "Apache-2.0",
+            url = "https://github.com/Kyant0/AndroidLiquidGlass"
         ),
         LicenseItem(
-            name = "Xime(CyIME 基于它开发)",
+            name = "sherpa-onnx",
+            license = "Apache-2.0",
+            url = "https://github.com/k2-fsa/sherpa-onnx"
+        ),
+        LicenseItem(
+            name = "Xime（CyIME 上游项目）",
             license = "GPL-3.0",
             url = "https://github.com/ximeiorg/Xime"
         )
@@ -229,7 +234,7 @@ fun AboutContent(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "基于开源输入法 CyIME（Cyletix 维护）的 iOS 18 原生风格修改版，使用独立包名 io.github.azeocy.ime18。保留 Rime 引擎与离线词库、九键/双拼/五笔、手写、滑行、离线语音、拍照识字与实时字幕等完整能力，默认还原 iOS 18 配色、极简顶栏、123/#+= 数字符号键盘与水滴弹窗。遵循 GNU GPLv3 开源协议。",
+                            text = "基于开源输入法 CyIME（Cyletix 维护）深度定制的 iOS 18 原生风格与液态玻璃输入法，使用独立包名 io.github.azeocy.ime18。保留离线 Rime 引擎、26 键/九键、离线语音与智能预测核心能力，专注极简美观与跟手流畅体验。遵循 GNU GPLv3 开源协议。",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -351,7 +356,7 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.NewReleases,
                     title = "更新内容",
-                    subtitle = "本机内置各版本更新说明与提示开关",
+                    subtitle = "查看 18输入法 历次版本更新记录与提示开关",
                     onClick = onNavigateToReleaseNotes
                 )
                 HorizontalDivider(
@@ -362,7 +367,7 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Feedback,
                     title = "问题反馈",
-                    subtitle = "提交 GitHub Issue 或导出脱敏诊断包",
+                    subtitle = "向 18输入法 仓库提交 Issue 或导出脱敏诊断包",
                     onClick = onNavigateToFeedback
                 )
                 HorizontalDivider(
@@ -373,7 +378,7 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.Storage,
                     title = "存储空间",
-                    subtitle = "查看运行内存、本地存储占用并按项清理",
+                    subtitle = "查看 18输入法 运行内存、本地存储占用并按项清理",
                     onClick = onNavigateToStorageSpace
                 )
                 HorizontalDivider(
@@ -384,7 +389,7 @@ fun AboutContent(
                 AboutSettingsRow(
                     icon = Icons.TwoTone.BugReport,
                     title = "日志查看器",
-                    subtitle = "查看或导出本机运行与崩溃日志",
+                    subtitle = "查看或导出 18输入法 本机运行与崩溃日志",
                     onClick = onNavigateToLogViewer
                 )
                 if (BuildConfig.DEBUG) {
@@ -590,7 +595,7 @@ fun PrivacyPolicyContent(
                             .padding(16.dp)
                     ) {
                         Text(
-                            text = "CyIME 隐私策略",
+                            text = "18输入法 隐私策略",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -598,37 +603,37 @@ fun PrivacyPolicyContent(
 
                         PrivacySection(
                             title = "本地处理与存储",
-                            content = "日常打字、词库、个人调频、手写识别、滑行输入、离线语音识别与拍照识字均在设备本地运行。设置、用户词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。"
+                            content = "18输入法的日常打字、26 键与九键拼音解码、词库调频、智能联想与离线语音识别均在设备本地完成。设置、个人词库、短语与剪贴板历史默认仅保存在本机，备份文件仅导出至您手动选择的路径。您可随时在「存储空间」中查看并按项清理本地数据。"
                         )
 
                         PrivacySection(
                             title = "可选联网服务",
-                            content = "网络权限仅用于下载输入方案与离线模型、检查与下载应用更新，以及您主动开启的联网功能。启用在线语音识别、语音 AI 文本校正或在线翻译时，相应的音频或待处理文本会发往您所配置的服务接口，其数据处理遵循对应服务商的隐私政策；未开启时不会外传任何输入音频或文本。"
+                            content = "网络权限仅用于下载离线语音模型、检查与下载 18输入法 版本更新，以及您主动开启的联网功能。仅当您手动配置并启用在线语音识别或在线文本校正时，对应音频或文本才会发往您指定的接口，遵循对应服务商的隐私政策；未开启时绝不外传任何输入内容。"
                         )
 
                         PrivacySection(
-                            title = "剪贴板与跨设备同步",
-                            content = "剪贴板历史默认仅存于本机，密码与验证码等敏感记录按设置自动遮罩或定时清理。仅当您主动配置剪贴板同步时，数据才会在局域网配对设备间通过 TLS 加密直传，或经端到端加密后同步至您自行配置的 WebDAV 服务器，不经过任何第三方中转服务。"
+                            title = "剪贴板与备份",
+                            content = "剪贴板历史默认仅存于本机，密码与验证码等敏感记录按设置自动遮罩或定时清理。仅当您主动配置 WebDAV 云端备份时，备份文件才会加密同步至您自行指定的 WebDAV 服务器，不经过任何第三方中转服务。"
                         )
 
                         PrivacySection(
-                            title = "更新检查与下载源",
-                            content = "仅当您点击「检查更新」或开启「自动检查更新」「自动更新模型」时，应用才会向 GitHub 或魔搭社区（ModelScope）查询版本号并下载对应安装包或模型文件，查询过程不包含任何个人输入内容。"
+                            title = "版本更新检查",
+                            content = "仅当您点击「检查更新」或开启「自动检查更新」时，应用才会向 GitHub（github.com/Azeocy/CyIME-iOS18）查询最新版本号并下载安装包，查询过程不包含任何个人输入内容或设备敏感信息。"
                         )
 
                         PrivacySection(
-                            title = "诊断反馈与自愿贡献",
-                            content = "「问题反馈」与「记录日志」仅在您手动开启时记录运行状态，按键与输入正文在落盘前即做脱敏替换；日志默认仅存于本机，只有在您主动分享诊断文件或跳转提交 GitHub Issue 时才会对外发出。「手写贡献」「贡献滑行轨迹」「贡献词库」与「错词反馈」均默认关闭，仅在您明确勾选条目或同意 CC0 1.0 协议后上传所选样本，日常输入原文绝不自动上传。"
+                            title = "诊断日志与问题反馈",
+                            content = "「问题反馈」与「记录日志」仅在您手动开启时记录运行状态，按键与输入正文在落盘前均会脱敏替换；日志默认仅存于本机，只有在您主动导出分享或提交至 GitHub Issues 时才会对外发送。"
                         )
 
                         PrivacySection(
-                            title = "开源可审计",
-                            content = "CyIME 基于 GNU GPLv3 协议开源，完整源代码公开于 GitHub，任何人均可通过源码核验上述本地存储与网络传输行为。"
+                            title = "开源透明与可审计",
+                            content = "18输入法 基于 GNU GPLv3 协议在 github.com/Azeocy/CyIME-iOS18 完整开源，任何人均可通过源代码核验上述本地处理与网络行为。"
                         )
 
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "更新日期：2026年12月10日",
+                            text = "更新日期：2026年12月21日",
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

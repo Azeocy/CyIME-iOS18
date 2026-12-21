@@ -502,6 +502,7 @@ fun SpaceKeyButton(
                 color = textColor,
                 fontSize = 15.sp,
                 lineHeight = 18.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
                 maxLines = 1,
                 softWrap = false,
                 fontFamily = AppFonts.keyFontFamily,

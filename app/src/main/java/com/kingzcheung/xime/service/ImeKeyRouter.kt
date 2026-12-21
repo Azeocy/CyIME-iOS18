@@ -3460,6 +3460,18 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         return true
     }
 
+    /** 18输入法：点按空闲常用词上屏并立即触发中文联想预测。 */
+    internal fun commitIdleStarterWord(word: String) {
+        if (word.isEmpty()) return
+        service.predictionManager.invalidatePendingPredictions()
+        service.commitTextAndPredict(
+            text = word,
+            isPaste = false,
+            allowPrediction = true,
+            chained = false,
+        )
+    }
+
     /** Backspace in the tool panel / clipboard search field: the selection, or the character before the caret. */
     private fun deleteInToolPanelField() {
         ToolPanelEditTextHolder.editText?.let { et ->
@@ -3631,6 +3643,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // 「退格不删建议条」打开时条不算挡退格的候选（#929）；关着（默认）时和以前一样，退格先收起条。
         val keepBar = com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service)
         val strip = if (keepBar) clipboardStripOnly(candState) else CandidateState()
+        val ios18Theme = service.uiState.value.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID
+        val skipAssociation = SettingsPreferences.isDeleteSkipsAssociation(service) || ios18Theme
+        val clipboardBlocksDelete = candState.isShowingRecentClipboard && !keepBar && !ios18Theme
         val target = deletionTarget(
             engineComposing = service.rimeEngine.compositionActiveForDeletion(),
             uiComposing = candState.isComposing || candState.inputText.isNotEmpty() || candState.preeditText.isNotEmpty(),
@@ -3639,10 +3654,9 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
             // 删字后放回的那一组、打数字给的短语不挡退格：接着删照常删字（见 DeletionRecovery、DigitPhrases）。
             candidatesVisible = (candState.associationCandidates.isNotEmpty() && !candState.isDeletionRecovery &&
                 !candState.isDigitPhraseList) ||
-                (candState.isShowingRecentClipboard && !keepBar),
+                clipboardBlocksDelete,
             predictionPending = predictionWasPending,
-        ).skippingAssociation(SettingsPreferences.isDeleteSkipsAssociation(service),
-            candState.isShowingRecentClipboard && !keepBar)
+        ).skippingAssociation(skipAssociation, clipboardBlocksDelete)
         if (target == DeletionTarget.WAIT) return
         if (hold?.allowsDeletion(target.consumesImeContent) == false) return
         if (target == DeletionTarget.COMPOSITION && consumeAuxDelete()) {

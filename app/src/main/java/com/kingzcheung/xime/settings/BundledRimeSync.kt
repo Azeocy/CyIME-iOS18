@@ -53,7 +53,12 @@ internal object BundledRimeSync {
             file.parentFile?.mkdirs()
             val pending = File(file.parentFile, "${file.name}.cyime-installing")
             try {
-                open(asset).use { input -> pending.outputStream().use { input.copyTo(it) } }
+                val inputStream = try {
+                    open(asset)
+                } catch (_: java.io.FileNotFoundException) {
+                    continue
+                }
+                inputStream.use { input -> pending.outputStream().use { input.copyTo(it) } }
                 check(pending.length() == size.toLong() && hash(pending.inputStream()) == expected) { "Bundled asset checksum mismatch: $asset" }
                 if (file.exists() && userModified(file, previous[relative])) {
                     val backup = File(backups, "$revision/$relative")

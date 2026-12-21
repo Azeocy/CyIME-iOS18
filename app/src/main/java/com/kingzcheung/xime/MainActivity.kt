@@ -279,8 +279,8 @@ class MainActivity : ComponentActivity() {
                                 onNavigateToSchemaSettings = { wizardToSettings = true },
                                 onCompleted = {
                                     showWizard = false
-                                    // 老人包按规格固定配置，不在首次设置后弹出推荐配置。
-                                    showGuide = !BuildConfig.ELDER && !com.kingzcheung.xime.model.SetupGuide.isShown(context)
+                                    // 18输入法精简聚焦中英文 26 键与九键，完成向导后直接进入设置首页，不再弹出多方案推荐问卷。
+                                    showGuide = false
                                 }
                             )
                             if (wizardToSettings) {

@@ -249,52 +249,6 @@ private fun LayoutDisplayPage(
                             }
                         )
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    // 数字行（默认关）：点开关打开，点这一行进「按键符号 → 数字行」改键和顺序。
-                    val numberRowPrefs = com.kingzcheung.xime.ui.keyboard.rememberKeyboardInputPreferences()
-                    val numberRow = numberRowPrefs.numberRow
-                    SettingsToggleItem(Icons.TwoTone.FormatListNumbered, "数字行",
-                        "在 26 键、14 键字母上方加一排数字",
-                        checked = numberRow, onCheckedChange = { SettingsPreferences.setNumberRowEnabled(context, it) },
-                        onClick = { com.kingzcheung.xime.ui.keyboard.openSideSymbolEditor(context,
-                            com.kingzcheung.xime.ui.keyboard.SideSymbolTarget.NUMBER_ROW) },
-                        showArrow = true)
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    // 数字行和字母一样高（#444，默认关）：只在数字行开着时显示。
-                    if (numberRow) {
-                        SettingsToggleItem(Icons.TwoTone.FormatListNumbered, "数字行和字母一样高",
-                            "关着时数字行矮一点。键盘总高不变",
-                            checked = numberRowPrefs.numberRowFullHeight,
-                            onCheckedChange = { SettingsPreferences.setNumberRowFullHeight(context, it) })
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    }
-                    // 打数字出短语（别人请求；11-24 起默认开）：见 service/DigitPhrases.kt。
-                    var digitPhrases by remember { mutableStateOf(com.kingzcheung.xime.service.DigitPhrases.isEnabled(context)) }
-                    SettingsToggleItem(Icons.TwoTone.Dialpad, "数字出短语",
-                        "打数字时，候选里给出编码相符的「我的短语」",
-                        checked = digitPhrases, onCheckedChange = {
-                            digitPhrases = it
-                            com.kingzcheung.xime.service.DigitPhrases.setEnabled(context, it)
-                        },
-                        costItem = com.kingzcheung.xime.settings.PerformanceCosts.Item.DIGIT_PHRASES)
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    // 英文出短语（别人请求 #269，11-29 起默认开）：见 service/EnglishPhrases.kt。
-                    var englishPhrases by remember { mutableStateOf(com.kingzcheung.xime.service.EnglishPhrases.isEnabled(context)) }
-                    SettingsToggleItem(Icons.TwoTone.Dialpad, "英文出短语",
-                        "英文打出短语编码时，候选里给出「我的短语」",
-                        checked = englishPhrases, onCheckedChange = {
-                            englishPhrases = it
-                            com.kingzcheung.xime.service.EnglishPhrases.setEnabled(context, it)
-                        })
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                    // 联想常用数字（用户 11-04 要求，默认开）：见 service/NumberHistory.kt。关掉即清空记下的数字。
-                    var numberHistory by remember { mutableStateOf(com.kingzcheung.xime.service.NumberHistory.isEnabled(context)) }
-                    SettingsToggleItem(Icons.TwoTone.Dialpad, "联想常用数字",
-                        "打过的常用长数字，打开头时直接给出",
-                        checked = numberHistory, onCheckedChange = {
-                            numberHistory = it
-                            com.kingzcheung.xime.service.NumberHistory.setEnabled(context, it)
-                        })
                 })
             }
             if (page == "candidates") item {

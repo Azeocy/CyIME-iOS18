@@ -156,6 +156,8 @@ fun KeyButton(
     onSwipeDown: ((String) -> Unit)? = null,
     onSwipeStateChange: ((SwipeState) -> Unit)? = null,
     fontSize: androidx.compose.ui.unit.TextUnit? = null,
+    fontWeight: FontWeight? = null,
+    letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
     onPress: (() -> Unit)? = null,
     onRelease: (() -> Unit)? = null,
     /** 长按回调（含震动反馈），点按仍走 [onClick] */
@@ -249,7 +251,8 @@ fun KeyButton(
                 color = textColor,
                 fontSize = labelSize.sp,
                 lineHeight = (labelSize * 1.2f).sp,
-                fontWeight = if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = fontWeight ?: if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                letterSpacing = letterSpacing,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 fontFamily = keyFontFamily
@@ -362,6 +365,8 @@ fun SwipeableKeyButton(
     /** iOS 18 九键专用：将数字角标居中放在按键顶部上方，并略微下移主字母（不受 26 键角标隐藏开关影响）。 */
     centeredTopBadge: Boolean = false,
     fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    letterSpacing: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
     swipeFontSize: androidx.compose.ui.unit.TextUnit = 10.sp,
     shadowEnabled: Boolean = true,
     shadowElevation: Dp = 1.dp,
@@ -915,7 +920,8 @@ fun SwipeableKeyButton(
                             text = customLayoutLabel(customLayout, punctuationKeyLabel(text), glassLabelSurface ?: resolvedBackground, customAccent, textColor),
                             color = resolvedText,
                             fontSize = labelSize.sp,
-                            fontWeight = if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                            fontWeight = fontWeight ?: if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                            letterSpacing = letterSpacing,
                             textAlign = TextAlign.Start,
                             maxLines = 1,
                             lineHeight = (labelSize * 1.2f).sp,
@@ -1000,7 +1006,8 @@ fun SwipeableKeyButton(
                         color = resolvedText,
                         fontSize = (dpCornerLayout?.letterSp ?: labelSize).sp,
                         lineHeight = ((dpCornerLayout?.letterSp ?: labelSize) * 1.2f).sp,
-                        fontWeight = if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                        fontWeight = fontWeight ?: if (text.length > 2) FontWeight.Medium else FontWeight.Normal,
+                        letterSpacing = letterSpacing,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         fontFamily = keyFontFamily

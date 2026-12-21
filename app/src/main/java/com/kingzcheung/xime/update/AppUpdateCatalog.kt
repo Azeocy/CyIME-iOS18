@@ -170,5 +170,5 @@ object AppUpdateCatalog {
 
     /** 下载目录里留下的安装包名对应的版本；用来清掉已经装上的旧包。 */
     fun versionOfApk(fileName: String): String? =
-        Regex("""^CyIME-(\d+(?:\.\d+)*)""").find(fileName)?.groupValues?.get(1)
+        Regex("""^(?:18IME|CyIME)-(\d+(?:\.\d+)*)""").find(fileName)?.groupValues?.get(1)
 }

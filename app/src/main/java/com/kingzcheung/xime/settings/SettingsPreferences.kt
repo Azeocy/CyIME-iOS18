@@ -1217,6 +1217,16 @@ object SettingsPreferences {
                 putBoolean("ios18_fork_defaults_v2", true)
             }.apply()
         }
+        if (!prefs.getBoolean("ios18_fork_defaults_v3", false)) {
+            prefs.edit().apply {
+                putBoolean(KEY_DELETE_SKIPS_ASSOCIATION, true)
+                putString(
+                    com.kingzcheung.xime.service.FeedbackManager.KEY_SOUND_STYLE,
+                    com.kingzcheung.xime.service.FeedbackManager.SOUND_STYLE_IOS18,
+                )
+                putBoolean("ios18_fork_defaults_v3", true)
+            }.apply()
+        }
     }
 
     fun getKeyboardTheme(context: Context): String {

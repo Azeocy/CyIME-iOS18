@@ -465,22 +465,10 @@ object RimeConfigHelper {
         } catch (e: Exception) {
             FileLogger.e(TAG, "Cannot check optional character glyphs", e)
         }
-        // 日语词典装不上只影响日语转换，不能连累其它输入方案启动。
-        // 词典和引擎在安装包里或是「日语」插件下载的（JapanesePack）；告诉日语翻译器下载的引擎在哪。
-        PreparationProgress.touch("安装日语词典")
-        try {
-            com.kingzcheung.xime.settings.JapanesePack.exportLibraryPath(context)
-            com.kingzcheung.xime.settings.JapanesePack.installDictionary(context)
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "Failed to install the Japanese dictionary", e)
-        }
-        // Optional downloads become available at the normal engine initialization boundary.
-        // Never restart or replay an active editor merely because a model download finished.
+        // 18输入法聚焦中英文 26 键与九键，跳过未启用的日语词典与多套双拼/额外布局生成以加速首次准备。
         PreparationProgress.touch("安装候选模型")
         com.kingzcheung.xime.model.CandidateModelAssets.installAvailable(context)
         com.kingzcheung.xime.model.CandidateModelAssets.dropSupersededDownloads(context)
-        com.kingzcheung.xime.settings.ChineseSchemas.installOptionalLayoutSchemas(context, rimeDir)
-        com.kingzcheung.xime.settings.DoublePinyinSchemes.install(context, rimeDir)
         check(installing.delete()) { "Cannot finish bundled asset installation" }
         // 内置排列和自建布局是中文26键方案的副本：26 键方案随版本更新后，按当前方案重新生成，不停在旧快照。
         com.kingzcheung.xime.settings.CustomKeyboardLayouts.followBaseSchema(context)

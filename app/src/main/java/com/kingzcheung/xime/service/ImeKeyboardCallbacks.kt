@@ -187,6 +187,10 @@ internal fun rememberImeKeyboardCallbacks(
                 service.feedbackManager.performKeyPressEffect(view = view)
                 service.keyRouter.selectAssociation(index)
             },
+            onIdleStarterWordSelect = { word ->
+                service.feedbackManager.performKeyPressEffect(view = view)
+                service.keyRouter.commitIdleStarterWord(word)
+            },
             onClearAssociation = {
                 service.predictionManager.invalidatePendingPredictions()
                 // 清空英文联想候选，并结束英文输入态：pendingEnglish 清空后，

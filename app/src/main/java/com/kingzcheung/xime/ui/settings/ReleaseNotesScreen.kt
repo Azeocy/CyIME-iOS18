@@ -113,8 +113,8 @@ fun ReleaseNotesContent(onBack: () -> Unit) {
                 ReleaseNotes.expandedVersions(list.map { it.version }, current, seenBefore)
             }
             if (list.none { it.version == current }) {
-                SettingsSection(title = "CyIME $current") {
-                    SettingsListRow("这一版的说明没有带在安装包里", "前往发布页查看",
+                SettingsSection(title = "18输入法 $current") {
+                    SettingsListRow("这一版的说明没有带在安装包里", "前往 GitHub 发布页查看",
                         Modifier.clickable { uriHandler.openUri(releasesPage) }) { OpenIcon() }
                 }
             }
@@ -122,8 +122,8 @@ fun ReleaseNotesContent(onBack: () -> Unit) {
                 ReleaseNoteCard(note, current, initiallyExpanded = note.version in expandedAtOpen)
             }
             Column {
-                SettingsSection(title = "更早的版本") {
-                    SettingsListRow("发布页", "全部版本的说明和安装包",
+                SettingsSection(title = "全部版本") {
+                    SettingsListRow("18输入法 发布页", "github.com/Azeocy/CyIME-iOS18/releases",
                         Modifier.clickable { uriHandler.openUri(releasesPage) }) { OpenIcon() }
                 }
             }
@@ -156,7 +156,7 @@ internal fun ReleaseNoteCard(note: ReleaseNote, current: String, initiallyExpand
             ) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("CyIME ${note.version}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text("18输入法 ${note.version}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         val tag = when {
                             note.version == current -> "当前版本"
                             newer -> "比当前版本新"

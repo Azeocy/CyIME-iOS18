@@ -63,6 +63,8 @@ data class InputUIState(
     /** 引擎准备连着失败或卡住：键盘区换成不经过引擎的基础键盘（[EngineStartupRecovery]）。 */
     val engineUnavailable: Boolean = false,
     val isAddressField: Boolean = false,
+    /** 搜索框、桌面搜索应用、网址/邮箱/密码/数字等特殊框：隐藏 18输入法 空闲常用词栏。 */
+    val suppressIdleStarterWords: Boolean = false,
     val inputSessionId: Long = 0,
     val t9ResetSignal: Long = 0,
     val swipeCancelEpoch: Long = 0,

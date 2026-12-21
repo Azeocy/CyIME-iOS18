@@ -211,6 +211,64 @@ internal fun sentenceCandidateText(text: String, index: Int, drag: IntRange?,
         }
     }
 
+/** 18输入法：普通中文输入框空闲时在候选栏展示的高频起手常用词（与 iOS 18 一致）。 */
+internal val IOS18_IDLE_STARTER_WORDS: List<String> = listOf(
+    "我", "你", "那", "去", "等", "好", "这个", "在", "有", "不", "是", "就", "都", "也", "嗯", "好的", "可以", "没问题",
+)
+
+private val IOS18_SEARCH_PACKAGE_KEYWORDS = listOf(
+    "launcher",
+    "miui.home",
+    "trebuchet",
+    "globalsearch",
+    "quicksearch",
+    "searchbox",
+    "search",
+    "hiboard",
+    "minusone",
+    "appstore",
+    "market",
+)
+
+/**
+ * 判断当前输入框是否属于搜索框、桌面搜索应用、地址/邮箱/密码/纯数字等特殊框：
+ * 这类场景下不显示空闲常用词，保持顶栏纯净。
+ */
+internal fun isIos18SearchOrSpecialField(
+    imeOptions: Int,
+    inputType: Int,
+    packageName: String?,
+    hintText: CharSequence?,
+    enterKeyText: String,
+    isAddressField: Boolean,
+    isSecret: Boolean,
+): Boolean {
+    if (isAddressField || isSecret) return true
+    if (enterKeyText == "搜索" || enterKeyText == "前往") return true
+    val action = imeOptions and android.view.inputmethod.EditorInfo.IME_MASK_ACTION
+    if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+        action == android.view.inputmethod.EditorInfo.IME_ACTION_GO) return true
+    val typeClass = inputType and android.text.InputType.TYPE_MASK_CLASS
+    if (typeClass == android.text.InputType.TYPE_CLASS_NUMBER ||
+        typeClass == android.text.InputType.TYPE_CLASS_PHONE ||
+        typeClass == android.text.InputType.TYPE_CLASS_DATETIME) return true
+    if (typeClass == android.text.InputType.TYPE_CLASS_TEXT) {
+        val variation = inputType and android.text.InputType.TYPE_MASK_VARIATION
+        if (variation == android.text.InputType.TYPE_TEXT_VARIATION_URI ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            variation == android.text.InputType.TYPE_TEXT_VARIATION_FILTER) return true
+    }
+    val pkg = packageName?.lowercase().orEmpty()
+    if (pkg.isNotEmpty() && IOS18_SEARCH_PACKAGE_KEYWORDS.any { it in pkg }) return true
+    val hint = hintText?.toString()?.lowercase().orEmpty()
+    if (hint.contains("搜索") || hint.contains("搜一搜") || hint.contains("search")) return true
+    return false
+}
+
 data class CandidateBarCallbacks(
     val onCandidateSelect: (Int) -> Unit,
     val onVisibleCandidatesChanged: ((List<String>) -> Unit)? = null,
@@ -222,6 +280,7 @@ data class CandidateBarCallbacks(
     val onClearAssociation: (() -> Unit)? = null,
     val onInputTextClick: (() -> Unit)? = null,
     val onAssociationSelect: ((Int) -> Unit)? = null,
+    val onIdleStarterWordSelect: ((String) -> Unit)? = null,
     val onDismissClipboardPreview: (() -> Unit)? = null,
     /** 自动填充建议栏的「<」，见 [AutofillSuggestionBar]。 */
     val onDismissInlineSuggestions: (() -> Unit)? = null,
@@ -284,6 +343,8 @@ fun CandidateBar(
     auxCodeShown: Boolean = false,
     auxCodeOpen: Boolean = false,
     onAuxCode: (() -> Unit)? = null,
+    /** 18输入法：普通中文输入框空闲时显示高频常用词（搜索框/桌面搜索/密码/英文模式自动隐藏）。 */
+    showIos18IdleStarterWords: Boolean = false,
 ) {
     // 自动填充建议（密码框、账号框里密码管理器给的账号）在未开始输入时优先显示，不被 30 秒内复制过的旧剪贴板预览挡住；点「<」收起后仍可看到剪贴板或工具栏。
     // 例外：栏里是刚到或刚复制的验证码时验证码优先（见 verificationCodeFirst）。
@@ -392,9 +453,12 @@ fun CandidateBar(
     val rightCloses = CandidateEdgeRules.rightCloses(swipeExpand, closeOnRight)
     // 「收键盘」（= 1.15.103，11-24 他：还有人要）：右边打字、联想、展开着都是收起键盘，左边「‹」照取消按钮开关，展开靠滑。
     val rightHides = swipeExpand && hidesOnRight && !rightCloses
+    val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
     // 「经典」不看「显示 ‹ 取消键」「关联想用 ⊗」：那两个开关只管左边（11-23 设置改版，「经典」下不显示它们）。
     val closeAtRight = rightCloses && state !is CandidateBarState.Idle && callbacks.onCancelInput != null
-    val cancelAtLeft = showCompositionCancel && !rightCloses
+    // 18输入法（iOS 18 风格）：候选栏左侧不放「<」箭头，保持首候选贴左、右侧保留「∨」展开键。
+    val cancelAtLeft = showCompositionCancel && !rightCloses &&
+        (!ios18Style || strokeFilterLabel.isNotEmpty() || editCancelLabel.isNotEmpty())
     // 「<」右边那 4dp：开了「候选滑到头回弹展开」、后面是候选行时算拉动区的一部分（11-21 平板上按在空白处拉不动）；
     // 开关关着时和 1.15.101 一样画在拉动区外面。
     val pullLeadingGap = if (swipeExpand && cancelAtLeft && autofillChips.isEmpty()) 4.dp else 0.dp
@@ -765,7 +829,6 @@ fun CandidateBar(
                 // 同上：点在「<」和第一个候选之间算点候选，不算取消输入（#274）；后面是候选行时放进拉动区。
                 if (pullLeadingGap == 0.dp) Spacer(Modifier.width(4.dp).fillMaxHeight().candidateGapTaps())
             }
-            val ios18Style = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
             val hideIos18IdleToolbar = ios18Style &&
                 state is CandidateBarState.Idle &&
                 !(page is KeyboardPage.Main && page.type == MainType.HANDWRITING)
@@ -958,7 +1021,62 @@ fun CandidateBar(
 
             when {
                 hideIos18IdleToolbar -> {
-                    Spacer(modifier = Modifier.weight(1f))
+                    val onStarterWord = callbacks.onIdleStarterWordSelect
+                    if (showIos18IdleStarterWords && onStarterWord != null) {
+                        LazyRow(
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            overscrollEffect = null,
+                        ) {
+                            itemsIndexed(IOS18_IDLE_STARTER_WORDS, key = { index, word -> "starter-$index-$word" }) { index, word ->
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { onStarterWord(word) }
+                                        .padding(horizontal = 10.dp)
+                                        .testTag("ios18-starter:$index"),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = word,
+                                        color = protectedVisuals.textColor,
+                                        fontSize = candidateTextSize.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        fontFamily = candidateFontFamily,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        if (callbacks.onHideKeyboard != null) {
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(20.dp)
+                                    .background(protectedVisuals.dividerColor.copy(alpha = 0.42f))
+                            )
+                            KeyboardToolbarButton(
+                                callbacks.onHideKeyboard,
+                                edgePressedFill,
+                                modifier = Modifier.testTag("ios18-idle-hide"),
+                                restingFill = Color.Transparent,
+                                slotWidth = edgeSlot ?: 40.dp,
+                                cornerRadius = edgeCorner,
+                                continuousPill = true,
+                            ) {
+                                Icon(
+                                    Icons.Default.KeyboardArrowDown,
+                                    contentDescription = "收起键盘",
+                                    tint = protectedVisuals.textColor.copy(alpha = 0.88f),
+                                    modifier = Modifier.size(22.dp * LocalCandidateSizeFactor.current),
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
                 state is CandidateBarState.Idle -> {
                     // 有自动填充建议时上面已经换成 [AutofillSuggestionBar]，这里只有工具栏。
@@ -1097,9 +1215,17 @@ fun CandidateBar(
                     if (isGlidePreview && !candidatePageExpanded && !hasAnyMore) {
                         Spacer(Modifier.width(edgeSlot ?: 40.dp))
                     } else {
-                        CandidateExpansionButton(it, edgePressedFill, protectedVisuals.accentColor,
-                            expanded = candidatePageExpanded, rotation = expansionRotation, restingFill = edgeButtonFill,
-                            slotWidth = edgeSlot, cornerRadius = edgeCorner, continuousPill = true)
+                        CandidateExpansionButton(
+                            it,
+                            edgePressedFill,
+                            if (ios18Style) protectedVisuals.textColor.copy(alpha = 0.88f) else protectedVisuals.accentColor,
+                            expanded = candidatePageExpanded,
+                            rotation = expansionRotation,
+                            restingFill = if (ios18Style) Color.Transparent else edgeButtonFill,
+                            slotWidth = edgeSlot,
+                            cornerRadius = edgeCorner,
+                            continuousPill = true,
+                        )
                     }
                 }
             }
@@ -1732,6 +1858,13 @@ fun CandidateItem(
             dropBounds.placed(null)
         }
     }
+    val ios18CandidateStyle = com.kingzcheung.xime.ui.theme.LocalIos18Style.current
+    val selectedPillColor = if (ios18CandidateStyle) {
+        if (textColor.luminance() > 0.5f) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+    } else {
+        accentColor.copy(alpha = 0.2f)
+    }
+    val selectedCornerDp = if (ios18CandidateStyle) 6.dp else 5.dp
     Row(
         modifier = modifier
             .then(if (interactive) Modifier.onGloballyPositioned(dropBounds::placed) else Modifier)
@@ -1741,10 +1874,10 @@ fun CandidateItem(
                 else candidateItemHeight(fontSize))
             .then(when {
                 !isSelected -> Modifier
-                selectionFill == null -> Modifier.clip(RoundedCornerShape(5.dp)).background(accentColor.copy(alpha = 0.2f))
+                selectionFill == null -> Modifier.clip(RoundedCornerShape(selectedCornerDp)).background(selectedPillColor)
                 else -> Modifier.drawBehind {
-                    if (selectionFill()) drawRoundRect(accentColor.copy(alpha = 0.2f),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+                    if (selectionFill()) drawRoundRect(selectedPillColor,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(selectedCornerDp.toPx()))
                 }
             })
             .semantics { selected = isSelected }
@@ -1759,9 +1892,10 @@ fun CandidateItem(
     ) {
         val textSize = fit?.fontSize ?: fontSize
         val twoLineWidth = fit?.takeIf { it.twoLines }?.textWidth
-        val weight = if (isSelected) LocalSelectedCandidateWeight.current else FontWeight.Normal
+        val weight = if (isSelected && !ios18CandidateStyle) LocalSelectedCandidateWeight.current else FontWeight.Normal
         val foreground = when {
             !isSelected -> textColor
+            ios18CandidateStyle -> textColor
             weight != FontWeight.Normal -> selectedTextColor
             else -> {
                 // 同一套字体的 400 和 500 可能落到同一个中文字形。只保留底色时也使用普通字色。

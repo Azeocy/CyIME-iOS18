@@ -87,13 +87,18 @@ class FeedbackManager(private val context: Context) {
     companion object {
         /** 设置页「按键音色」写入的偏好键。 */
         const val KEY_SOUND_STYLE = "key_sound_style"
+        const val SOUND_STYLE_IOS18 = "ios18"
 
         /**
-         * 按键音色：default（原有）或 mahjong（显示名「Rain75 紫薇轴」，用户实录）；只影响普通键、空格、回车、删除。
-         * 未选音色时软键盘和实体键盘都用 Rain75；显式选用原音或旧值的软键盘保持原音。
+         * 按键音色：ios18（默认 · iOS 18 原生风格）、mahjong（Rain75 紫薇轴）、default（经典音色）。
+         * 18输入法软键盘未选音色时默认使用 iOS 18 原生风格；外接实体键盘默认使用 Rain75 线性轴。
          */
-        fun resolveKeySoundStyle(stored: String?, hardware: Boolean): String =
-            if (hardware || stored == null || stored == "mahjong") "mahjong" else "default"
+        fun resolveKeySoundStyle(stored: String?, hardware: Boolean): String = when {
+            hardware -> "mahjong"
+            stored == null || stored == SOUND_STYLE_IOS18 -> SOUND_STYLE_IOS18
+            stored == "mahjong" -> "mahjong"
+            else -> "default"
+        }
 
         /** 不支持点击触感的普通马达上，按键震动时长：短于约 30 ms 时转子马达基本震不起来。 */
         fun plainMotorDurationMs(longPress: Boolean, light: Boolean): Long = when {
@@ -296,6 +301,11 @@ class FeedbackManager(private val context: Context) {
             soundIds["delete"] = pool.load(context, R.raw.kb_key_delete, 1)
             soundIds["space"] = pool.load(context, R.raw.kb_key_space, 1)
             soundIds["enter"] = pool.load(context, R.raw.kb_key_enter, 1)
+            // iOS 18 原生风格音色预加载（每个约 2 KB，44.1 kHz 零延迟播放）。
+            soundIds["$SOUND_STYLE_IOS18:standard"] = pool.load(context, R.raw.kb_ios18_standard, 1)
+            soundIds["$SOUND_STYLE_IOS18:delete"] = pool.load(context, R.raw.kb_ios18_delete, 1)
+            soundIds["$SOUND_STYLE_IOS18:space"] = pool.load(context, R.raw.kb_ios18_space, 1)
+            soundIds["$SOUND_STYLE_IOS18:enter"] = pool.load(context, R.raw.kb_ios18_enter, 1)
             // Rain75 音色预加载（每个仅十几 KB），切换和实体键盘首键都不用等解码。
             soundIds["mahjong:standard"] = pool.load(context, R.raw.kb_rec_normal, 1)
             soundIds["mahjong:delete"] = pool.load(context, R.raw.kb_rec_backspace, 1)

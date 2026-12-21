@@ -474,20 +474,23 @@ private fun KeySoundCapturableSetting() {
     }
 }
 
-/** 按键音色二选一，沿用原有的 default / mahjong 存储值。 */
+/** 按键音色三选一：默认 iOS 18 原生风格，保留 Rain75 紫薇轴与经典音色，切换即试听。 */
 @Composable
 private fun KeySoundStyleSetting() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = com.kingzcheung.xime.settings.SettingsPreferences.getPrefsPublic(context)
     val key = com.kingzcheung.xime.service.FeedbackManager.KEY_SOUND_STYLE
-    // 以前选过已删的「清脆」（crisp）按默认显示，和 FeedbackManager 的处理一致。
+    val previewFeedback = androidx.compose.runtime.remember {
+        com.kingzcheung.xime.service.FeedbackManager(context.applicationContext).also { it.initialize() }
+    }
+    androidx.compose.runtime.DisposableEffect(previewFeedback) { onDispose { previewFeedback.release() } }
     var style by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(com.kingzcheung.xime.service.FeedbackManager.resolveKeySoundStyle(
             prefs.getString(key, null), hardware = false))
     }
     Column(modifier = Modifier.settingsSearchAnchor("按键音色").padding(16.dp)) {
         Text(text = "按键音色", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Text(text = "选好立即生效", style = MaterialTheme.typography.bodySmall,
+        Text(text = "选好立即生效，点击可试听", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(modifier = Modifier.height(8.dp))
         val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
@@ -496,10 +499,15 @@ private fun KeySoundStyleSetting() {
         } + 4.dp + 32.dp + 6.dp + 4.dp
         Row(modifier = Modifier.fillMaxWidth().height(maxOf(104.dp, rowHeight)),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Triple("mahjong", "Rain75 紫薇轴", "▣" to "默认 · 线性轴"), Triple("default", "经典音色", "♪" to "屏幕键盘原音")).forEach { (value, label, art) ->
+            listOf(
+                Triple(com.kingzcheung.xime.service.FeedbackManager.SOUND_STYLE_IOS18, "iOS 18 原生", "◉" to "默认 · 清脆轻击"),
+                Triple("mahjong", "Rain75 紫薇轴", "▣" to "机械线性轴"),
+                Triple("default", "经典音色", "♪" to "键盘原音"),
+            ).forEach { (value, label, art) ->
                 IllustratedChoiceCard(label, style == value, onClick = {
                     style = value
                     prefs.edit().putString(key, value).apply()
+                    previewFeedback.playKeySound("standard")
                 }, modifier = Modifier.weight(1f), tag = "key-sound-style:$value", titleMaxLines = 2) {
                     val primary = MaterialTheme.colorScheme.primary
                     Text(art.first, fontSize = 20.sp, lineHeight = 24.sp, color = primary)

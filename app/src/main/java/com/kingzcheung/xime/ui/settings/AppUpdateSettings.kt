@@ -59,7 +59,7 @@ internal fun pendingUpdate(state: AppUpdateState): AppRelease? = when (state) {
 private fun updateSubtitle(state: AppUpdateState): String {
     val current = BuildConfig.VERSION_NAME
     return when (state) {
-        AppUpdateState.Idle -> "当前版本 $current，点击检查更新"
+        AppUpdateState.Idle -> "当前版本 18输入法 $current，点击检查 GitHub 新版本"
         AppUpdateState.Checking -> "正在检查…"
         is AppUpdateState.UpToDate -> when (state.latest) {
             null -> "暂无正式版"
@@ -124,7 +124,7 @@ internal fun AppUpdateSection() {
                     is AppUpdateState.Available -> { prompt.notesFor = current.release }
                     is AppUpdateState.Downloading -> AppUpdater.cancelDownload()
                     is AppUpdateState.ReadyToInstall -> if (!AppUpdater.install(context, current.file)) {
-                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "请允许 CyIME 安装应用，然后重新点击「检查更新」", Toast.LENGTH_LONG).show()
+                        com.kingzcheung.xime.ui.i18n.UiToast.makeText(context, "请允许 18输入法 安装应用，然后重新点击「检查更新」", Toast.LENGTH_LONG).show()
                     }
                     is AppUpdateState.Failed -> current.release?.let { prompt.startDownload(context, uriHandler, it) } ?: AppUpdater.check(context)
                     else -> AppUpdater.check(context)
@@ -234,7 +234,7 @@ private fun AppUpdateNotesDialog(release: AppRelease, onUpdate: () -> Unit, onLa
     val notes = release.notes
     AlertDialog(
         onDismissRequest = onLater,
-        title = { Text("CyIME ${release.version} 可以更新") },
+        title = { Text("18输入法 ${release.version} 可以更新") },
         text = {
             Column(
                 modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
@@ -289,7 +289,7 @@ internal fun AppUpdateHomeNotice(state: AppUpdateState, release: AppRelease, onS
     SettingsSection(title = "版本更新") {
         SettingsItem(
             icon = Icons.TwoTone.SystemUpdate,
-            title = "CyIME ${release.version} 可以更新",
+            title = "18输入法 ${release.version} 可以更新",
             subtitle = subtitle,
             status = "新版本",
             statusTone = SettingsStatusTone.OK,
@@ -307,7 +307,7 @@ internal fun ReleaseNotesHomeNotice(onOpen: () -> Unit, onDismiss: () -> Unit) {
             Box(Modifier.weight(1f)) {
                 SettingsItem(
                     icon = Icons.TwoTone.NewReleases,
-                    title = "已更新到 CyIME ${BuildConfig.VERSION_NAME}",
+                    title = "已更新到 18输入法 ${BuildConfig.VERSION_NAME}",
                     subtitle = "查看本次更新内容",
                     onClick = onOpen,
                     searchKey = "已更新提示",

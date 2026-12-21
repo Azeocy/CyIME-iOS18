@@ -4,9 +4,8 @@ package com.kingzcheung.xime.settings
 object CyimeInputDefaults {
     val recommended = listOf("rime_ice", "t9_pinyin")
 
-    /** 首装就提供小鹤及 14 键，组合由实际安装的方案文件派生。升级保留原先的启停选择。 */
-    fun firstDefaults(freshInstall: Boolean): List<String> = if (freshInstall)
-        listOf("rime_ice", "double_pinyin_flypy", "t9_pinyin", "pinyin_14jian") else recommended
+    /** 18输入法首次安装仅启用中文 26 键全拼与九键拼音，极大缩短首次词库准备耗时。 */
+    fun firstDefaults(freshInstall: Boolean): List<String> = recommended
 
     /**
      * 「已安装的方案」里关着也直接列出、不收进「其他已安装方案（高级）」的。
@@ -73,11 +72,8 @@ object CyimeInputDefaults {
         return if (missing.isEmpty()) ids else ids + missing
     }
 
-    /**
-     * 第一次整理时要不要把内置双拼全补进方案栏。新装、接着会出「按设备推荐配置」的不补：那一页先问用哪种双拼，
-     * 只打开选中的那一种（10-31 走查：设置向导第 2 步还没问就列出 6 种双拼）。升级的人、老人包（没有那一页）照旧补。
-     */
-    fun addsDoublePinyinToBar(freshInstall: Boolean, guideWillAsk: Boolean): Boolean = !(freshInstall && guideWillAsk)
+    /** 18输入法仅聚焦全拼 26 键与九键，不再自动向默认方案栏追加 6 套双拼。 */
+    fun addsDoublePinyinToBar(freshInstall: Boolean, guideWillAsk: Boolean): Boolean = false
 
     fun withCompanions(ids: List<String>, available: Set<String>): List<String> {
         val base = ids.filterNot(::isCompanion)

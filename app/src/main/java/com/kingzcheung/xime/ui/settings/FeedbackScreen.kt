@@ -254,12 +254,9 @@ private fun RecordCard(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (live == null) {
                 Text("记录问题日志", style = MaterialTheme.typography.titleMedium)
-                Text(if (ContribUpload.available())
-                    "1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「上传」或「分享」。"
-                else
-                    "1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「提 GitHub Issue」或「分享」。",
+                Text("1. 点击「开始记录」\n2. 重现问题\n3. 返回此页，点击「结束，填写问题」。填写说明后，点击「提 GitHub Issue」或「分享」。",
                     style = MaterialTheme.typography.bodyMedium)
-                Text("也可通过键盘菜单中的「记录日志」开始或停止记录。", style = MaterialTheme.typography.bodySmall,
+                Text("所有日志均保存在本机，不会自动上传。", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(enabled = !busy, onClick = onStart, modifier = Modifier.fillMaxWidth()) { Text("开始记录") }
                 TextButton(enabled = !busy, onClick = onAlways) { Text("持续记录偶发问题") }
@@ -361,24 +358,7 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (ContribUpload.available()) Button(enabled = ready, modifier = Modifier.weight(1f), onClick = {
-                    withConsent {
-                        busy = true
-                        scope.launch {
-                            try {
-                                val r = report()
-                                withContext(Dispatchers.IO) { Feedbacks.upload(app, r, BuildConfig.VERSION_NAME) }
-                                sent = true
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (e: Exception) {
-                                FileLogger.e(TAG, "upload failed", e)
-                                snackbar.showSnackbar(UiTexts.text(context, "上传失败：${e.message ?: "未知错误"}。可以点「分享」发给作者"))
-                            } finally { busy = false }
-                        }
-                    }
-                }) { Text("上传") }
-                OutlinedButton(enabled = ready, modifier = Modifier.weight(1f), onClick = {
+                Button(enabled = ready, modifier = Modifier.weight(1f), onClick = {
                     withConsent {
                         scope.launch {
                             try {
@@ -398,7 +378,7 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
                                         append(steps.trim()).append("\n\n")
                                     }
                                     append("### 环境信息\n")
-                                    append("- CyIME 版本：").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.GIT_HASH).append(")\n")
+                                    append("- 18输入法 版本：").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.GIT_HASH).append(")\n")
                                     if (summary.isNotBlank()) append("- 设备与设置：").append(summary).append('\n')
                                     if (chosen.isNotEmpty()) append("\n> 脱敏运行日志已复制到剪贴板，可在此粘贴补充。\n")
                                 }
@@ -476,10 +456,10 @@ private fun FeedbackForm(initial: List<String>, recordings: List<Recording>, onB
     consentFor?.let { pending ->
         AlertDialog(
             onDismissRequest = { consentFor = null },
-            title = { Text("发给作者") },
-            text = { Text(Feedbacks.CONSENT_TEXT) },
+            title = { Text("导出诊断信息") },
+            text = { Text("诊断内容仅包含你填写的问题描述、勾选的脱敏日志、机型系统、键盘设置与 18输入法 版本号，不包含你的输入内容，导出或提交 Issue 前均可预览。") },
             confirmButton = {
-                TextButton(onClick = { Feedbacks.setConsented(app); consentFor = null; pending() }) { Text("同意") }
+                TextButton(onClick = { Feedbacks.setConsented(app); consentFor = null; pending() }) { Text("继续") }
             },
             dismissButton = { TextButton(onClick = { consentFor = null }) { Text("取消") } },
         )

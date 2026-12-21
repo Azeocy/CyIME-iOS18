@@ -28,13 +28,14 @@ import kotlinx.coroutines.launch
  * 返回时当前页向右退出、上一级从左回来。系统关闭动画时直接切换。
  */
 internal object SettingsPageMotion {
-    private const val DURATION_MS = 300
-    private fun <T> spec() = tween<T>(DURATION_MS, easing = FastOutSlowInEasing)
+    private const val DURATION_MS = 210
+    private val SmoothEase = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    private fun <T> spec() = tween<T>(DURATION_MS, easing = SmoothEase)
 
-    // 上一级只让开四分之一宽度，和系统设置一样留出层次感，又不拖泥带水。
+    // 轻快跟手的层级切换（210ms + 柔缓出曲线），进退页面不拖泥带水。
     val enter: EnterTransition = slideInHorizontally(spec()) { it }
-    val exit: ExitTransition = slideOutHorizontally(spec()) { -it / 4 }
-    val popEnter: EnterTransition = slideInHorizontally(spec()) { -it / 4 }
+    val exit: ExitTransition = slideOutHorizontally(spec()) { -it / 5 }
+    val popEnter: EnterTransition = slideInHorizontally(spec()) { -it / 5 }
     val popExit: ExitTransition = slideOutHorizontally(spec()) { it }
 
     val push: ContentTransform get() = (enter togetherWith exit).apply { targetContentZIndex = 1f }

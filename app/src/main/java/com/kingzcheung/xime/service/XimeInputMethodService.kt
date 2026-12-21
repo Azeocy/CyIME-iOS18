@@ -3991,6 +3991,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                                     isCalculatorMode = calculatorEngine.isActive(),
                                     inputSessionId = state.inputSessionId,
                                     isAddressField = state.isAddressField,
+                                    suppressIdleStarterWords = state.suppressIdleStarterWords,
                                     isFloatingMode = state.isFloatingMode && !handwritingExpanded,
                                     isHandwritingMode = isHandwritingMode,
                                     // Floating cards remain draggable even when an old size is being protected.
@@ -5800,6 +5801,15 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             inputSessionId = System.nanoTime(),
             // 语言键菜单里中文指向进框前的方案：网址、邮箱框和可见密码框（代码编辑器）都先给英文、能切回中文。
             isAddressField = editorInputPolicy.field.allowsNativeInput,
+            suppressIdleStarterWords = com.kingzcheung.xime.ui.keyboard.isIos18SearchOrSpecialField(
+                imeOptions = attribute?.imeOptions ?: 0,
+                inputType = attribute?.inputType ?: 0,
+                packageName = attribute?.packageName,
+                hintText = attribute?.hintText,
+                enterKeyText = attribute?.let(::enterKeyTextFor) ?: uiState.value.enterKeyText,
+                isAddressField = editorInputPolicy.field.allowsNativeInput,
+                isSecret = editorSecret,
+            ),
             isAsciiMode = editorPresentation.isAsciiMode,
             currentSchemaId = editorPresentation.currentSchemaId,
             clipboardImagesExpanded = false,
@@ -6604,7 +6614,19 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     private fun updateEnterKeyText(editorInfo: EditorInfo) {
-        uiState.value = uiState.value.copy(enterKeyText = enterKeyTextFor(editorInfo))
+        val nextEnter = enterKeyTextFor(editorInfo)
+        uiState.value = uiState.value.copy(
+            enterKeyText = nextEnter,
+            suppressIdleStarterWords = com.kingzcheung.xime.ui.keyboard.isIos18SearchOrSpecialField(
+                imeOptions = editorInfo.imeOptions,
+                inputType = editorInfo.inputType,
+                packageName = editorInfo.packageName,
+                hintText = editorInfo.hintText,
+                enterKeyText = nextEnter,
+                isAddressField = uiState.value.isAddressField,
+                isSecret = isSecretEditor(),
+            ),
+        )
     }
 
     /**

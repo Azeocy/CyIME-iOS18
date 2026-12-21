@@ -2109,6 +2109,16 @@ fun KeyboardView(
                     onHapticFeedback?.invoke()
                     callbacks.onKeyPress(com.kingzcheung.xime.service.AuxCodeController.KEY, false)
                 },
+                showIos18IdleStarterWords = !state.suppressIdleStarterWords &&
+                    !state.isAsciiMode &&
+                    !state.isAddressField &&
+                    barPage is KeyboardPage.Main &&
+                    barPage.type == MainType.FULL &&
+                    !state.voiceSticky &&
+                    !state.isHandwritingMode &&
+                    !state.clipboardSearchVisible &&
+                    !state.toolPanelVisible &&
+                    !state.showQuickSendForm,
                 page = barPage,
                 candidatePageExpanded = candidatePageExpanded,
                 strokeFilterLabel = "",
@@ -2284,6 +2294,7 @@ fun KeyboardView(
                             callbacks.onClearAssociation?.invoke()
                         }
                     },
+                    onIdleStarterWordSelect = callbacks.onIdleStarterWordSelect,
                     onLogoClick = {
                         if (arrangePreview != null) return@CandidateBarCallbacks
                         toolbarFeedback()

@@ -117,6 +117,10 @@ import com.kingzcheung.xime.BuildConfig
 import com.kingzcheung.xime.R
 import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.ui.i18n.Text
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.catalog.components.LiquidBottomTab
+import com.kyant.backdrop.catalog.components.LiquidBottomTabs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -153,13 +157,10 @@ fun SettingsMainContent(
     val testFocusRequester = remember { FocusRequester() }
 
     var entryStatus by remember { mutableStateOf(readMainEntryStatus(context)) }
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
-            while (true) {
-                entryStatus = readMainEntryStatus(context)
-                kotlinx.coroutines.delay(500)
-            }
+    // 仅在回到前台时于 IO 线程刷新系统输入法状态，移除每 500ms 主线程跨进程轮询，彻底消除切换卡顿。
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            entryStatus = withContext(Dispatchers.IO) { readMainEntryStatus(context) }
         }
     }
 
@@ -196,19 +197,14 @@ fun SettingsMainContent(
     val imeBottomDp = with(density) { imeBottomPx.toDp() }
     val bottomBarClearance = if (imeVisible) imeBottomDp + 16.dp else 112.dp
 
-    val backdropLayer = rememberGraphicsLayer()
-    var backdropOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val backdrop = rememberLayerBackdrop()
 
     Box(Modifier.fillMaxSize()) {
-        // 内容画布层：录制进 GraphicsLayer，供悬浮在最上方的液态玻璃胶囊实时模糊与折射
+        // 内容画布层：由 AndroidLiquidGlass 的 layerBackdrop 实时录制背景与滚动页面，供底部液态玻璃导航栏折射与色散
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onGloballyPositioned { backdropOriginInRoot = it.positionInRoot() }
-                .drawWithContent {
-                    backdropLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(backdropLayer)
-                },
+                .layerBackdrop(backdrop),
         ) {
             LiquidAmbientBackdrop(palette)
 
@@ -228,7 +224,7 @@ fun SettingsMainContent(
                     AnimatedContent(
                         targetState = pagerState.currentPage,
                         transitionSpec = {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                            fadeIn(tween(110)) togetherWith fadeOut(tween(80))
                         },
                         label = "liquidHeaderTitle",
                     ) { page ->
@@ -288,11 +284,11 @@ fun SettingsMainContent(
                     }
                 }
 
-                // 四页可左右横滑的分页容器（与底部液态玻璃胶囊实时双向联动）
+                // 四页全部常驻内存（仅 4 个轻量设置页），避免切换页签时现场构建导致掉帧
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    beyondViewportPageCount = 1,
+                    beyondViewportPageCount = 3,
                 ) { page ->
                     val listPadding = PaddingValues(
                         start = 16.dp,
@@ -359,7 +355,7 @@ fun SettingsMainContent(
             }
         }
 
-        // 悬浮底部极致液态玻璃胶囊导航栏（键盘弹起时轻柔隐藏，避免遮挡输入测试）
+        // 悬浮底部 AndroidLiquidGlass 液态玻璃导航栏（键盘弹起时轻柔隐藏，避免遮挡输入测试）
         AnimatedVisibility(
             visible = !imeVisible,
             enter = fadeIn(tween(180)),
@@ -367,23 +363,69 @@ fun SettingsMainContent(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp)
+                .fillMaxWidth(),
         ) {
-            val pagerPosition = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
-                .coerceIn(0f, (navTabs.size - 1).toFloat())
-            LiquidGlassBottomBar(
-                tabs = navTabs,
-                selectedIndex = pagerState.currentPage,
-                pagerPosition = pagerPosition,
-                backdropLayer = backdropLayer,
-                backdropOriginInRoot = backdropOriginInRoot,
-                palette = palette,
-                onSelectTab = { index ->
-                    if (index != pagerState.currentPage) {
-                        scope.launch { pagerState.animateScrollToPage(index) }
+            LiquidBottomTabs(
+                selectedTabIndex = { pagerState.currentPage },
+                onTabSelected = { index ->
+                    val current = pagerState.currentPage
+                    if (index != current) {
+                        scope.launch {
+                            if (kotlin.math.abs(index - current) == 1) {
+                                pagerState.animateScrollToPage(
+                                    index,
+                                    animationSpec = spring(dampingRatio = 0.92f, stiffness = 680f),
+                                )
+                            } else {
+                                // 跨多页切换直接落位，避免连续拖拽整屏穿透实时玻璃折射导致掉帧
+                                pagerState.scrollToPage(index)
+                            }
+                        }
                     }
                 },
-            )
+                backdrop = backdrop,
+                tabsCount = navTabs.size,
+                isLightTheme = !palette.dark,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("liquid-glass-bottom-bar"),
+            ) {
+                navTabs.forEachIndexed { index, tab ->
+                    LiquidBottomTab(
+                        onClick = {
+                            val current = pagerState.currentPage
+                            if (index != current) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                scope.launch {
+                                    if (kotlin.math.abs(index - current) == 1) {
+                                        pagerState.animateScrollToPage(
+                                            index,
+                                            animationSpec = spring(dampingRatio = 0.92f, stiffness = 680f),
+                                        )
+                                    } else {
+                                        pagerState.scrollToPage(index)
+                                    }
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = tab.icon,
+                            contentDescription = tab.label,
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Text(
+                            text = tab.label,
+                            color = palette.textPrimary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
     }
 }

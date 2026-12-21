@@ -54,6 +54,27 @@
 # 以后任何带参数的方法在正式包里到 257 个寄存器都可能这样崩：出包后可用 dexdump 看 registers，接近 256 的要拆。
 -keepclassmembers,allowobfuscation,allowshrinking class com.kingzcheung.xime.ui.keyboard.T9KeyboardLayoutKt {
     *** T9KeyboardContent*(...);
+    *** Ios18NativeT9Content*(...);
+    *** Ios18KaomojiKeyButton*(...);
+}
+
+# 26 键主布局 KeyboardLayout 及其内部 lambda 钉住，防止 R8 合并/内联进 KeySlidesKt 后突破 256 个寄存器（实测 258）触发 ART VerifyError 闪退。
+-keepclassmembers,allowobfuscation,allowshrinking class com.kingzcheung.xime.ui.keyboard.KeyboardLayoutKt {
+    *** KeyboardLayout*(...);
+    *** Ios18QwertyBottomRow*(...);
+    *** StandardQwertyEnterKey*(...);
+    *** SpaceKey*(...);
+    *** Dummy*(...);
+}
+
+-keepclassmembers,allowobfuscation,allowshrinking class com.kingzcheung.xime.ui.keyboard.CandidateBarKt {
+    *** CandidateBar*(...);
+    *** CandidateItem*(...);
+}
+
+-keepclassmembers,allowobfuscation,allowshrinking class com.kingzcheung.xime.ui.keyboard.KeyButtonKt {
+    *** SwipeableKeyButton*(...);
+    *** KeyButton*(...);
 }
 
 # KeyboardView 的内容 lambda 同理（12-01）：加了键盘下方那排按钮后它到了 261 个寄存器（上一个包 252）。

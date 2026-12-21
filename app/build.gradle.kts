@@ -17,7 +17,6 @@ apply(from = "build-logic/tasks-bundled-models.gradle.kts")
 apply(from = "build-logic/tasks-builtin-sync.gradle.kts")
 apply(from = "build-logic/tasks-plugin-dev.gradle.kts")
 apply(from = "build-logic/tasks-japanese.gradle.kts")
-apply(from = "build-logic/tasks-offline-translate.gradle.kts")
 apply(from = "build-logic/tasks-chinese.gradle.kts")
 apply(from = "build-logic/tasks-word-association.gradle.kts")
 apply(from = "build-logic/tasks-stroke.gradle.kts")
@@ -49,9 +48,9 @@ fun currentPluginPackages(index: String): List<String> =
     }
 tasks.named("preBuild").configure { dependsOn(preparePluginMarket) }
 
-// 关于 › 更新内容：发 Release 用的 docs/<x.y.z>.md 一起打进安装包，看说明不联网。
+// 关于 › 更新内容：仅打包 18输入法 自身版本说明（docs/18ime-releases/<x.y.z>.md），不混入上游版本。
 val prepareReleaseNotes by tasks.registering(Sync::class) {
-    from(rootProject.file("docs")) {
+    from(rootProject.file("docs/18ime-releases")) {
         include("*.md")
         eachFile { if (!name.matches(Regex("""\d+\.\d+\.\d+\.md"""))) exclude() }
         into("release-notes")
@@ -93,8 +92,6 @@ android {
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/japanese-azookey-assets").get().asFile)
     // libCyAzooKey.so per ABI (tasks-japanese.gradle.kts), loaded by the Japanese Rime translator.
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/azookey-jniLibs").get().asFile)
-    // libcytranslate.so (arm64-v8a, x86_64; tasks-offline-translate.gradle.kts): offline translation engine.
-    sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/translate-jniLibs").get().asFile)
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/chinese-assets").get().asFile)
     // association/dict-words-v1.gz (tasks-word-association.gradle.kts): what follows a whole word, for the association bar.
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/word-association-assets").get().asFile)
@@ -127,8 +124,8 @@ android {
         // 按发布批次定号：兼容修复升 PATCH，兼容功能升 MINOR 并归零 PATCH。
         // 不兼容变更升 MAJOR；日常编辑不逐次升号。完整规则见 docs/packaging.md。
         // versionCode 是独立递增的交付序号；同批普通版与内置版共用。
-        versionCode = 5
-        versionName = "0.0.5"
+        versionCode = 6
+        versionName = "0.0.6"
 
 
         // Isolated Compose rendering on a local x86 emulator; ordinary device tests keep the full app.
@@ -210,10 +207,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // 只在本地有 keystore.properties 时才使用签名配置
-            // GitHub Actions 使用自己的签名方式
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("release")
+            // 有正式 keystore 用正式签名；否则沿用本地 debug.keystore 以保证与已装版本平滑覆盖升级。
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
         }
         // 离线构建类型：initWith(release)，由 src/offline 的 manifest 叠加层移除 INTERNET 权限。
@@ -309,6 +307,30 @@ android {
         listOf("<dir>rime_japanese", "<dir>azookey", "<dir>rime_letters").forEach { androidResources.ignoreAssetsPatterns.add(it) }
         packaging.jniLibs.excludes.add("**/libCyAzooKey.so")
     }
+    // 18输入法深度精简：剔除未使用的手写、KaTeX、内置插件市场、日语/小语种、五笔、笔画/仓颉/注音/辅助码、滑行词库与离线翻译；
+    // 完整保留离线语音（libonnxruntime.so / libsherpa-onnx-jni.so / speech）与中文 26 键/九键 Rime 词库。
+    listOf(
+        "<dir>handwriting",
+        "<dir>katex",
+        "<dir>plugin-market",
+        "<dir>rime_japanese",
+        "<dir>rime_letters",
+        "<dir>gloss",
+        "wubi86*.yaml",
+        "wubi98*.yaml",
+        "stroke_phrase.dict.yaml",
+        "stroke.dict.yaml",
+        "stroke.schema.yaml",
+        "cyime_cangjie.*",
+        "cyime_quick.*",
+        "cyime_zhuyin*",
+        "cyime_aux_*.dict.yaml",
+        "glide_phrases.bin",
+        "glide_pinyin_words.txt",
+        "glide_pinyin.txt",
+    ).forEach { androidResources.ignoreAssetsPatterns.add(it) }
+    packaging.jniLibs.excludes.add("**/libcytranslate.so")
+    packaging.resources.excludes += setOf("tables/Transcoder_*")
     ndkVersion = "29.0.14206865"
 
     // F-Droid 一致性验证：不在 APK 中写入依赖元数据（Dependency metadata 签名块）。
@@ -391,6 +413,10 @@ dependencies {
 
     // Navigation
     implementation(libs.androidx.navigation.compose)
+
+    // AndroidLiquidGlass real backdrop refraction & capsule shapes (Apache-2.0, Kyant0)
+    implementation("io.github.kyant0:backdrop:1.0.6")
+    implementation("io.github.kyant0:shapes:1.2.0")
 
     // Lifecycle
     implementation(libs.androidx.lifecycle.runtime)

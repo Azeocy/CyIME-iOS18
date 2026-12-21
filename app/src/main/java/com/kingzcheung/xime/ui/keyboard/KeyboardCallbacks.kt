@@ -30,6 +30,7 @@ data class KeyboardCallbacks(
     /** Validate the rendered list again when a tap or delayed deletion is delivered. */
     val isCandidateSnapshotCurrent: (com.kingzcheung.xime.service.CandidateState) -> Boolean = { true },
     val onAssociationSelect: ((Int) -> Unit)? = null,
+    val onIdleStarterWordSelect: ((String) -> Unit)? = null,
     val onClearAssociation: (() -> Unit)? = null,
     val onToggleDarkMode: (() -> Unit)? = null,
     val onCommitText: ((String) -> Unit)? = null,
