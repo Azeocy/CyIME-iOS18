@@ -64,6 +64,15 @@ internal val LocalIos18Style = staticCompositionLocalOf { false }
  */
 object Ios18Theme {
     const val ID = "ios18_native"
+    const val ID_GLACIER = "ios18_glacier"
+    const val ID_SAKURA = "ios18_sakura"
+    const val ID_MATCHA = "ios18_matcha"
+    const val ID_OBSIDIAN_GOLD = "ios18_obsidian_gold"
+    const val ID_CYBER_NEON = "ios18_cyber_neon"
+
+    /** 18输入法全部主题均保持 iOS 18 原生键盘布局、极简候选栏、原生九键与一键删字交互，仅切换视觉配色。 */
+    @Suppress("UNUSED_PARAMETER")
+    fun isIos18Family(themeId: String): Boolean = true
 
     fun create() = KeyboardColorScheme(
         id = ID,
@@ -97,6 +106,190 @@ object Ios18Theme {
         enterKeyDark = Color(0xFF0A84FF),
         specialKeyTextColorLight = Color.Black,
         specialKeyTextColorDark = Color.White,
+    )
+
+    /** 冰川液态：清透冰蓝雪白 / 极夜深海霓虹青。 */
+    fun createGlacier() = KeyboardColorScheme(
+        id = ID_GLACIER,
+        name = "冰川液态",
+        specialKeyLight = Color(0xFFB7CFE8),
+        specialKeyDark = Color(0xFF1A2D45),
+        accentLight = Color(0xFF007AFF),
+        accentDark = Color(0xFF38BDF8),
+        primaryLight = Color(0xFF007AFF),
+        primaryDark = Color(0xFF38BDF8),
+        primaryContainerLight = Color(0xFFB7CFE8),
+        primaryContainerDark = Color(0xFF1A2D45),
+        surfaceLight = Color(0xFFDCEAF8),
+        surfaceDark = Color(0xFF0B1422),
+        keyboardBgLight = Color(0xFFDCEAF8),
+        keyboardBgDark = Color(0xFF0B1422),
+        keyBgLight = Color(0xFFFAFDFF),
+        keyBgDark = Color(0xFF223752),
+        candidateBarBgLight = Color(0xFFDCEAF8),
+        candidateBarBgDark = Color(0xFF0B1422),
+        keyTextColorLight = Color(0xFF0D213A),
+        keyTextColorDark = Color(0xFFF0F7FF),
+        candidateTextColorLight = Color(0xFF173252),
+        candidateTextColorDark = Color(0xFFD8EBFF),
+        candidateSelectedTextColorLight = Color(0xFF0066DD),
+        candidateSelectedTextColorDark = Color(0xFF38BDF8),
+        dividerColorLight = Color(0xFFB9D2EB),
+        dividerColorDark = Color(0xFF1D334D),
+        useThemeColors = true,
+        enterKeyLight = Color(0xFF0A84FF),
+        enterKeyDark = Color(0xFF0284C7),
+        specialKeyTextColorLight = Color(0xFF132C4A),
+        specialKeyTextColorDark = Color(0xFFE0F2FE),
+    )
+
+    /** 樱落粉雾：日系奶油樱粉 / 暮樱柔莓深紫。 */
+    fun createSakura() = KeyboardColorScheme(
+        id = ID_SAKURA,
+        name = "樱落粉雾",
+        specialKeyLight = Color(0xFFEAC7D3),
+        specialKeyDark = Color(0xFF34202F),
+        accentLight = Color(0xFFE8537E),
+        accentDark = Color(0xFFF472B6),
+        primaryLight = Color(0xFFE8537E),
+        primaryDark = Color(0xFFF472B6),
+        primaryContainerLight = Color(0xFFEAC7D3),
+        primaryContainerDark = Color(0xFF34202F),
+        surfaceLight = Color(0xFFF9E6EC),
+        surfaceDark = Color(0xFF1D121A),
+        keyboardBgLight = Color(0xFFF9E6EC),
+        keyboardBgDark = Color(0xFF1D121A),
+        keyBgLight = Color(0xFFFFFAFC),
+        keyBgDark = Color(0xFF472F41),
+        candidateBarBgLight = Color(0xFFF9E6EC),
+        candidateBarBgDark = Color(0xFF1D121A),
+        keyTextColorLight = Color(0xFF3A1D29),
+        keyTextColorDark = Color(0xFFFFF1F6),
+        candidateTextColorLight = Color(0xFF4A2535),
+        candidateTextColorDark = Color(0xFFFCE7F3),
+        candidateSelectedTextColorLight = Color(0xFFD63B69),
+        candidateSelectedTextColorDark = Color(0xFFF472B6),
+        dividerColorLight = Color(0xFFE8C8D4),
+        dividerColorDark = Color(0xFF3E2638),
+        useThemeColors = true,
+        enterKeyLight = Color(0xFFE8537E),
+        enterKeyDark = Color(0xFFDB2777),
+        specialKeyTextColorLight = Color(0xFF4A2535),
+        specialKeyTextColorDark = Color(0xFFFBCFE8),
+    )
+
+    /** 森野抹茶：玉露清茶浅绿 / 幽林松墨深翠。 */
+    fun createMatcha() = KeyboardColorScheme(
+        id = ID_MATCHA,
+        name = "森野抹茶",
+        specialKeyLight = Color(0xFFC3DAC8),
+        specialKeyDark = Color(0xFF1E3227),
+        accentLight = Color(0xFF1E8E5A),
+        accentDark = Color(0xFF34D399),
+        primaryLight = Color(0xFF1E8E5A),
+        primaryDark = Color(0xFF34D399),
+        primaryContainerLight = Color(0xFFC3DAC8),
+        primaryContainerDark = Color(0xFF1E3227),
+        surfaceLight = Color(0xFFE3EFE6),
+        surfaceDark = Color(0xFF101B15),
+        keyboardBgLight = Color(0xFFE3EFE6),
+        keyboardBgDark = Color(0xFF101B15),
+        keyBgLight = Color(0xFFFAFDFB),
+        keyBgDark = Color(0xFF2A4335),
+        candidateBarBgLight = Color(0xFFE3EFE6),
+        candidateBarBgDark = Color(0xFF101B15),
+        keyTextColorLight = Color(0xFF163022),
+        keyTextColorDark = Color(0xFFECFDF5),
+        candidateTextColorLight = Color(0xFF1D3D2C),
+        candidateTextColorDark = Color(0xFFD1FAE5),
+        candidateSelectedTextColorLight = Color(0xFF167B4C),
+        candidateSelectedTextColorDark = Color(0xFF34D399),
+        dividerColorLight = Color(0xFFC5DAC9),
+        dividerColorDark = Color(0xFF233B2E),
+        useThemeColors = true,
+        enterKeyLight = Color(0xFF1E8E5A),
+        enterKeyDark = Color(0xFF059669),
+        specialKeyTextColorLight = Color(0xFF1B3A29),
+        specialKeyTextColorDark = Color(0xFFA7F3D0),
+    )
+
+    /** 黑金尊享：象牙暖沙 / 纯黑曜石 24K 香槟金。 */
+    fun createObsidianGold() = KeyboardColorScheme(
+        id = ID_OBSIDIAN_GOLD,
+        name = "黑金尊享",
+        specialKeyLight = Color(0xFFD8CEBC),
+        specialKeyDark = Color(0xFF201E1A),
+        accentLight = Color(0xFFB38014),
+        accentDark = Color(0xFFD9A648),
+        primaryLight = Color(0xFFB38014),
+        primaryDark = Color(0xFFD9A648),
+        primaryContainerLight = Color(0xFFD8CEBC),
+        primaryContainerDark = Color(0xFF201E1A),
+        surfaceLight = Color(0xFFEAE3D5),
+        surfaceDark = Color(0xFF0D0D0F),
+        keyboardBgLight = Color(0xFFEAE3D5),
+        keyboardBgDark = Color(0xFF0D0D0F),
+        keyBgLight = Color(0xFFFFFDF8),
+        keyBgDark = Color(0xFF2A2722),
+        candidateBarBgLight = Color(0xFFEAE3D5),
+        candidateBarBgDark = Color(0xFF0D0D0F),
+        keyTextColorLight = Color(0xFF261F13),
+        keyTextColorDark = Color(0xFFF7EFE0),
+        candidateTextColorLight = Color(0xFF382E1C),
+        candidateTextColorDark = Color(0xFFEDE2CC),
+        candidateSelectedTextColorLight = Color(0xFFA16F08),
+        candidateSelectedTextColorDark = Color(0xFFE8B95E),
+        dividerColorLight = Color(0xFFD6CCB9),
+        dividerColorDark = Color(0xFF2D2922),
+        useThemeColors = true,
+        enterKeyLight = Color(0xFFB8861B),
+        enterKeyDark = Color(0xFFC59333),
+        specialKeyTextColorLight = Color(0xFF332917),
+        specialKeyTextColorDark = Color(0xFFF3D99C),
+    )
+
+    /** 赛博霓虹：冷幻薰衣草 / 午夜电光霓虹紫。 */
+    fun createCyberNeon() = KeyboardColorScheme(
+        id = ID_CYBER_NEON,
+        name = "赛博霓虹",
+        specialKeyLight = Color(0xFFCBC9EB),
+        specialKeyDark = Color(0xFF211C3B),
+        accentLight = Color(0xFF7C3AED),
+        accentDark = Color(0xFFA855F7),
+        primaryLight = Color(0xFF7C3AED),
+        primaryDark = Color(0xFFA855F7),
+        primaryContainerLight = Color(0xFFCBC9EB),
+        primaryContainerDark = Color(0xFF211C3B),
+        surfaceLight = Color(0xFFE6E5F7),
+        surfaceDark = Color(0xFF0F0D1D),
+        keyboardBgLight = Color(0xFFE6E5F7),
+        keyboardBgDark = Color(0xFF0F0D1D),
+        keyBgLight = Color(0xFFFBFAFF),
+        keyBgDark = Color(0xFF2C264F),
+        candidateBarBgLight = Color(0xFFE6E5F7),
+        candidateBarBgDark = Color(0xFF0F0D1D),
+        keyTextColorLight = Color(0xFF1F1942),
+        keyTextColorDark = Color(0xFFF3E8FF),
+        candidateTextColorLight = Color(0xFF2A2257),
+        candidateTextColorDark = Color(0xFFE9D5FF),
+        candidateSelectedTextColorLight = Color(0xFF6D28D9),
+        candidateSelectedTextColorDark = Color(0xFFC084FC),
+        dividerColorLight = Color(0xFFC8C5EA),
+        dividerColorDark = Color(0xFF2B244D),
+        useThemeColors = true,
+        enterKeyLight = Color(0xFF7C3AED),
+        enterKeyDark = Color(0xFF9333EA),
+        specialKeyTextColorLight = Color(0xFF2A2257),
+        specialKeyTextColorDark = Color(0xFFD8B4FE),
+    )
+
+    fun allSignatureThemes(): List<KeyboardColorScheme> = listOf(
+        create(),
+        createGlacier(),
+        createSakura(),
+        createMatcha(),
+        createObsidianGold(),
+        createCyberNeon(),
     )
 }
 

@@ -41,7 +41,7 @@ object BuiltinModelCatalog {
                 )))),
         // 拍照识别：PP-OCRv5 mobile 检测和识别模型（PaddlePaddle，RapidAI/RapidOCR v3.9.2 的 ONNX，Apache-2.0，未改动）；
         // 字符表从识别模型元数据原样取出。国内走魔搭（RapidAI 原仓库、CyIME 仓库），海外走 CyIME Release 转存。
-        ModelInfo(OCR_MODEL, "拍照识别模型", "拍照识字用。轻量版第一次用时下载，完整版已内置。", ModelCategory.OTHER,
+        ModelInfo(OCR_MODEL, "拍照识别模型", "离线拍照识字模型，首次使用拍照识别时自动下载，之后完全离线可用。", ModelCategory.OTHER,
             versions = listOf(ModelVersion(version = "v5-mobile", size = "20.5 MB",
                 files = listOf(
                     ModelFile("ch_PP-OCRv5_det_mobile.onnx", "https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.9.2/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx", "4d97c44a20d30a81aad087d6a396b08f786c4635742afc391f6621f5c6ae78ae", 4819576L,
@@ -55,7 +55,7 @@ object BuiltinModelCatalog {
         // 拍照识别引擎：OpenCV 4.12.0 的 libopencv_java4.so，原样取自 Maven 上 org.opencv:opencv:4.12.0 的 AAR（Apache-2.0），
         // 每个 ABI 打成一个 tar.bz2 传到 Release `models` 和魔搭。轻量版不带，第一次拍照识别时和识别模型一起下载；
         // 完整版、离线包仍在安装包里（app/build.gradle.kts）。按这台手机跑的 ABI 选一份（[NativeAbi]）。
-        ModelInfo(OCR_ENGINE, "拍照识别引擎", "拍照识字时处理图片（OpenCV）。轻量版第一次用时下载，完整版已内置。", ModelCategory.OTHER,
+        ModelInfo(OCR_ENGINE, "拍照识别引擎", "离线图像处理引擎（OpenCV），首次使用拍照识别时自动下载。", ModelCategory.OTHER,
             versions = listOf(when (NativeAbi.current) {
                 "armeabi-v7a" -> ModelVersion(version = "4.12.0", size = "7.4 MB",
                     archiveUrl = RELEASE + "ocr-engine-opencv-4.12.0-armeabi-v7a.tar.bz2", sha256 = "004ac5715c05070d44c3878cedc4b66cc1c32a783eb338c3bb4fbf7e0e1bd3f2",

@@ -401,7 +401,7 @@ fun KeyboardLayout(
     )
     val specialKeyTextColor = if (uiState.isDarkTheme) Color.White
         else KeyboardThemes.getSpecialKeyTextColor(uiState.themeId, false)
-    val ios18Style = uiState.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID
+    val ios18Style = com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(uiState.themeId)
     val bubbleBgColor = if (ios18Style) keyBackgroundColor
         else if (uiState.isDarkTheme) themeScheme.specialKeyDark
         else themeScheme.specialKeyLight

@@ -46,10 +46,24 @@ data class AppReleaseAsset(
  * 再写 app/releases.json（格式和 GitHub 发布列表相同，只有最新一版）。两边的安装包逐字节相同。
  */
 object AppUpdateCatalog {
-    const val RELEASES_API = "https://api.github.com/repos/Azeocy/CyIME-iOS18/releases?per_page=30"
+    const val RELEASES_API = "https://api.github.com/repos/Azeocy/CyIME-iOS18/releases?per_page=15"
     const val RELEASES_PAGE = "https://github.com/Azeocy/CyIME-iOS18/releases"
+    const val RELEASES_MANIFEST_PATH = "docs/18ime-releases/latest.json"
     const val MODELSCOPE_RELEASES = DownloadMirrors.CYIME_MODELSCOPE + "app/releases.json"
     const val MODELSCOPE_PAGE = "https://github.com/Azeocy/CyIME-iOS18/releases"
+
+    /** 国内常用开源 GitHub 加速镜像前缀（按稳定性与速度排序，失败自动逐个回退）。 */
+    val GITHUB_MIRROR_PREFIXES: List<String> = listOf(
+        "https://gh-proxy.com/",
+        "https://ghfast.top/",
+        "https://ghproxy.net/",
+        "https://gh.llkk.cc/",
+    )
+
+    val JSDELIVR_MANIFEST_URLS: List<Pair<String, String>> = listOf(
+        "jsDelivr 加速" to "https://cdn.jsdelivr.net/gh/Azeocy/CyIME-iOS18@main/$RELEASES_MANIFEST_PATH",
+        "Fastly 加速" to "https://fastly.jsdelivr.net/gh/Azeocy/CyIME-iOS18@main/$RELEASES_MANIFEST_PATH",
+    )
 
     fun releasesPage(@Suppress("UNUSED_PARAMETER") domestic: Boolean): String = RELEASES_PAGE
 
@@ -57,11 +71,62 @@ object AppUpdateCatalog {
 
     fun modelscopeAssetUrl(tag: String, name: String) = githubAssetUrl(tag, name)
 
-    /** 给安装包补上另一边的同名文件作备用线路。 */
-    fun withMirror(release: AppRelease, fromModelScope: Boolean): AppRelease {
+    /**
+     * 检查更新元数据线路列表（label -> url）：
+     * - 国内优先：依次走 4 个 GitHub 镜像代理 API → jsDelivr / Fastly CDN 静态清单 → GitHub 直连兜底；
+     * - 海外优先：先走 GitHub 直连 → 失败再回退镜像代理与 CDN 清单。
+     */
+    fun metadataSources(domestic: Boolean): List<Pair<String, String>> {
+        val apiMirrors = GITHUB_MIRROR_PREFIXES.mapIndexed { idx, prefix ->
+            "国内镜像 ${idx + 1}" to "$prefix$RELEASES_API"
+        }
+        val direct = "GitHub 直连" to RELEASES_API
+        return if (domestic) {
+            apiMirrors + JSDELIVR_MANIFEST_URLS + direct
+        } else {
+            listOf(direct) + apiMirrors + JSDELIVR_MANIFEST_URLS
+        }
+    }
+
+    /**
+     * 安装包下载线路列表（label -> url）：
+     * 对 `https://github.com/...` 地址自动生成多条国内镜像加速链接，按地区偏好排序并在失败时无缝断点续传切换。
+     */
+    fun apkDownloadCandidates(
+        primaryUrl: String,
+        existingMirrors: List<String> = emptyList(),
+        domestic: Boolean = true,
+    ): List<Pair<String, String>> {
+        val isGitHub = primaryUrl.startsWith("https://github.com/")
+        val mirrorPairs = if (isGitHub) {
+            GITHUB_MIRROR_PREFIXES.mapIndexed { idx, prefix ->
+                "国内镜像 ${idx + 1}" to "$prefix$primaryUrl"
+            }
+        } else {
+            emptyList()
+        }
+        val extraPairs = existingMirrors.filter { it.isNotBlank() }.mapIndexed { idx, url ->
+            "备用线路 ${idx + 1}" to url
+        }
+        val directPair = (if (isGitHub) "GitHub 直连" else "默认线路") to primaryUrl
+        val ordered = if (domestic && isGitHub) {
+            mirrorPairs + directPair + extraPairs
+        } else {
+            listOf(directPair) + mirrorPairs + extraPairs
+        }
+        val seen = LinkedHashSet<String>()
+        return ordered.filter { (_, url) -> seen.add(url) }
+    }
+
+    /** 给安装包补上国内镜像作为备用线路。 */
+    fun withMirror(release: AppRelease, @Suppress("UNUSED_PARAMETER") fromModelScope: Boolean = false): AppRelease {
         fun mirrored(asset: AppReleaseAsset?): AppReleaseAsset? = asset?.let {
-            val other = if (fromModelScope) githubAssetUrl(release.tag, it.name) else modelscopeAssetUrl(release.tag, it.name)
-            it.copy(mirrors = (it.mirrors + other).filter { url -> url != it.url }.distinct())
+            val generated = if (it.url.startsWith("https://github.com/")) {
+                GITHUB_MIRROR_PREFIXES.map { prefix -> "$prefix${it.url}" }
+            } else {
+                listOf(githubAssetUrl(release.tag, it.name))
+            }
+            it.copy(mirrors = (it.mirrors + generated).filter { url -> url != it.url }.distinct())
         }
         return release.copy(asset = mirrored(release.asset), otherEdition = mirrored(release.otherEdition))
     }

@@ -84,37 +84,28 @@ fun DictionarySettingsContent(
     val customPhraseVM: CustomPhraseViewModel = viewModel(key = "dict_custom_phrase")
     val customPhraseState by customPhraseVM.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { customPhraseVM.loadShared() }
-    // 页面整体让到键盘上方：键盘开着时右下角「+」也点得到（11-03 平板复现：键盘盖住了添加按钮）。
-    Scaffold(
+    val palette = rememberLiquidAppPalette()
+    LiquidSettingsScaffold(
+        title = "词库",
+        onBack = onBack,
         modifier = Modifier.imePadding(),
-        topBar = {
-            TopAppBar(
-                title = { Text("词库") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                actions = { TextButton(onClick = onContribute) { Text("贡献") } },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        },
+        actions = { TextButton(onClick = onContribute) { Text("贡献", color = palette.accent) } },
         floatingActionButton = {
             if (selectedDictTab == 0) {
                 FloatingActionButton(
                     onClick = { customPhraseVM.showAddDialog() },
-                    containerColor = MaterialTheme.colorScheme.primary
+                    containerColor = palette.accent,
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "添加短语", tint = MaterialTheme.colorScheme.onPrimary)
+                    Icon(Icons.Default.Add, contentDescription = "添加短语", tint = androidx.compose.ui.graphics.Color.White)
                 }
             }
-        }
+        },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            PrimaryTabRow(selectedTabIndex = selectedDictTab, containerColor = MaterialTheme.colorScheme.surface) {
+            PrimaryTabRow(
+                selectedTabIndex = selectedDictTab,
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            ) {
                 listOf("我的短语", "导入词库", "删掉的候选", "查词").forEachIndexed { index, title ->
                     // 四个标签平分一行，窄屏一格不到 90dp：文字标签自带左右各 16dp 留白，「删掉的候选」放不下
                     // 被截成「删掉的候」（#352）。自己排内容，左右只留 4dp。

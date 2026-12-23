@@ -139,18 +139,9 @@ fun WebDavSettingsContent(onBack: () -> Unit) {
         )
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text("WebDAV 同步与备份") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface),
-            )
-        },
+    LiquidSettingsScaffold(
+        title = "WebDAV 同步与备份",
+        onBack = onBack,
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp).imePadding().settingsVerticalScroll(),

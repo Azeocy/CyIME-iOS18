@@ -1217,12 +1217,12 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         when {
             result.typed -> Unit
             result.copied -> voiceRecognitionHandler.showVoiceNotice(
-                "${result.computer ?: "电脑"} 上当前不是 CyIME 输入框，已放到电脑剪贴板，按 Ctrl+V 粘贴")
+                "${result.computer ?: "电脑"} 上当前不是 18输入法 输入框，已放到电脑剪贴板，按 Ctrl+V 粘贴")
             else -> {
                 // 没发出去的话不能丢：放到手机剪贴板。
                 runCatching {
                     (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-                        .setPrimaryClip(android.content.ClipData.newPlainText("CyIME", text))
+                        .setPrimaryClip(android.content.ClipData.newPlainText("18输入法", text))
                 }
                 voiceRecognitionHandler.showVoiceNotice("没发到电脑：${result.error ?: "连不上电脑"}。这句已复制到手机剪贴板")
             }
@@ -1970,7 +1970,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
                 com.kingzcheung.xime.security.InstallIntegrity.check(this@XimeInputMethodService)
             }
             if (integrity == com.kingzcheung.xime.security.InstallIntegrity.Result.FOREIGN) {
-                Toast.makeText(this@XimeInputMethodService, "CyIME 不是官方安装包，可能被人改过，请从官方下载页重装", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@XimeInputMethodService, "18输入法 不是官方安装包，可能被人改过，请从官方下载页重装", Toast.LENGTH_LONG).show()
             }
         }
         FileLogger.init(this)
@@ -2723,6 +2723,45 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /** Search replaced the keyboard's mode and opacity on a short screen; put back when it closes. */
     private var clipboardSearchFloated = false
+    /** 检测到小窗模式（Freeform / 横屏叠加微信小窗等）自动切入的临时悬浮状态，离开小窗自动还原。 */
+    private var freeformAutoFloating = false
+    /** 本次小窗会话用户手动吸回固定键盘后，不再重复自动浮起。 */
+    private var freeformAutoDismissedForSession = false
+    private var lastFreeformLandscapePackage: String? = null
+    private var lastFreeformLandscapeAtMs: Long = 0L
+
+    private fun enterFreeformAutoFloating(hint: FreeformWindowHint) {
+        if (!hint.isFreeform) return
+        val state = uiState.value
+        if (state.isCompact || state.showKeyboardResize || settingsPreviewEditor) return
+        val wasAlreadyAuto = freeformAutoFloating && state.isFloatingMode
+        freeformAutoFloating = true
+        if (!state.isFloatingMode) {
+            restoreKeyboardDisplayMode(enabled = true, persist = false)
+        }
+        val current = uiState.value
+        val changedGeometry = current.floatingWidthDp != hint.preferredWidthDp ||
+            current.floatingOffsetX != hint.preferredOffsetXDp ||
+            current.floatingOffsetY != hint.preferredOffsetYDp
+        if (!wasAlreadyAuto || changedGeometry) {
+            uiState.value = current.copy(
+                floatingWidthDp = hint.preferredWidthDp,
+                floatingOffsetX = hint.preferredOffsetXDp,
+                floatingOffsetY = hint.preferredOffsetYDp,
+            )
+            refreshKeyboardGeometry()
+            applyWindowBackground()
+            if (::keyboardContainer.isInitialized) keyboardContainer.requestLayout()
+        }
+    }
+
+    private fun exitFreeformAutoFloating(restoreSaved: Boolean = true) {
+        if (!freeformAutoFloating) return
+        freeformAutoFloating = false
+        if (!restoreSaved) return
+        val landscape = resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+        restoreKeyboardDisplayMode(SettingsPreferences.isFloatingMode(this, landscape), persist = false)
+    }
 
     /**
      * When even the one-row search bar leaves no row of results (a short landscape screen or a very
@@ -4334,7 +4373,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             fixedCardRootState.value = if (anchor == null) windowRect
                 else windowRect.translate(-anchor.x.toFloat(), -anchor.y.toFloat())
         }
-        updateKeyboardGlass()
+        // 拖动小窗或调节窗口尺寸期间跳过每帧 WindowManager.updateViewLayout IPC，停稳后由 highRefreshVote(false) 同步一次。
+        if (!floatingWindowMoving) updateKeyboardGlass()
         val cardHeightPx = bottom - top
         if (!handwritingExpanded && !state.isFloatingMode && !state.showKeyboardResize && cardHeightPx > 0) {
             val bounds = android.graphics.Rect(left, top, right, bottom)
@@ -4667,7 +4707,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             before.copy(showKeyboardResize = false, floatingWidthDp = savedWidth, fixedWidthDp = savedFixedWidth),
             floating = enabled)
         val targetHeight = targetSize.height
-        if (persist) SettingsPreferences.setFloatingMode(this, enabled, landscape)
+        if (persist) {
+            SettingsPreferences.setFloatingMode(this, enabled, landscape)
+            if (!enabled) {
+                freeformAutoFloating = false
+                freeformAutoDismissedForSession = true
+                lastFreeformLandscapePackage = null
+            }
+        }
         uiState.value = uiState.value.copy(
             isFloatingMode = enabled,
             keyboardOpacity = (if (before.showKeyboardResize) resizeOpacityDrafts[enabled] else null)
@@ -5756,6 +5803,10 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
         schemaController.resetEditorSelection()
         schemaController.observeEditorSelection(attribute?.initialSelStart ?: -1, attribute?.initialSelEnd ?: -1)
+        if (!sameField) {
+            freeformAutoDismissedForSession = false
+        }
+        freeformAutoFloating = false
         setInputLifecycleResumed(true)
         loadDarkModePreference()
 
@@ -6019,6 +6070,38 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         updateHardwareKeyboardConnection()
         applyCompactMode()
         softEditorBoundsOnScreen = null
+        requestHardwareCursorUpdates()
+        // 横屏 / 游戏小窗自动悬浮：仅在横屏（打游戏或横屏叠加小窗）首帧即切入紧凑悬浮模式并零顶升避让，
+        // 竖屏绝不自动切入小窗模式。
+        val isLandscapeNow = resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+        if (!isLandscapeNow && freeformAutoFloating) {
+            exitFreeformAutoFloating(restoreSaved = true)
+        } else if (isLandscapeNow && !hasHardwareKeyboard && !uiState.value.isFloatingMode && !uiState.value.isCompact &&
+            !uiState.value.showKeyboardResize && !freeformAutoDismissedForSession && !settingsPreviewEditor &&
+            SettingsPreferences.isAutoFloatingSmallWindowEnabled(this)) {
+            val hostW = maxOf(
+                if (::keyboardContainer.isInitialized) keyboardContainer.width else 0,
+                window.window?.decorView?.width ?: 0,
+                resources.displayMetrics.widthPixels,
+            )
+            val hostH = maxOf(
+                if (::keyboardContainer.isInitialized) keyboardContainer.height else 0,
+                window.window?.decorView?.height ?: 0,
+                resources.displayMetrics.heightPixels,
+            )
+            val hint = FreeformSmallWindow.detect(
+                editorBounds = null,
+                cursorAnchor = null,
+                matrixScaleX = 1f,
+                matrixScaleY = 1f,
+                hostWidthPx = hostW,
+                hostHeightPx = hostH,
+                density = resources.displayMetrics.density,
+                isLandscape = true,
+                editorExtraHint = FreeformSmallWindow.hasEditorFreeformHint(info),
+            )
+            if (hint.isFreeform) enterFreeformAutoFloating(hint)
+        }
         requestSoftEditorBounds()
         // 开车连续语音：回到刚才的应用，键盘直接是悬浮条，随后自动开麦。
         if (voicePillResumePending && !settingsPreviewEditor) {
@@ -6040,7 +6123,6 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         applyWindowBackground()
         // 切回同一个窗口可能不再走 onWindowShown，卡片尺寸相同也要重算应用避让位置。
         if (::keyboardContainer.isInitialized) keyboardContainer.requestLayout()
-        requestHardwareCursorUpdates()
         openPendingOcrPanel()
         openPendingKeyboardPanel()
         // 释义词典与辅助码注释表随设置后台按需加载/释放；选拼音时不占内存。
@@ -6131,10 +6213,25 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
      */
     private fun caretLeftInlineComposition(selStart: Int, selEnd: Int, candidatesStart: Int, candidatesEnd: Int): Boolean {
         val state = uiState.value
-        if (!inlineComposition.active || inlineComposition.text.isNullOrEmpty() || !candidateState.value.isComposing ||
+        val codeLen = inlineComposition.text?.length ?: 0
+        if (!inlineComposition.active || codeLen <= 0 || !candidateState.value.isComposing ||
             state.inputTarget.isInternal || state.isVoiceMode || isSecretEditor() || schemaController.japaneseReadingOnScreen() ||
             TerminalEditor.inputTextLocation(this) != SettingsPreferences.INPUT_TEXT_INPUT_BOX) return false
-        if (!inlineCaretOutsideSpan(selStart, selEnd, candidatesStart, candidatesEnd)) return false
+        val elapsedMs = if (inlineComposition.lastShownUptimeMs > 0L) {
+            (android.os.SystemClock.uptimeMillis() - inlineComposition.lastShownUptimeMs).coerceAtLeast(0L)
+        } else {
+            Long.MAX_VALUE
+        }
+        if (!inlineCaretTrulyLeftComposition(
+                selStart = selStart,
+                selEnd = selEnd,
+                candidatesStart = candidatesStart,
+                candidatesEnd = candidatesEnd,
+                trackedStart = inlineComposition.start,
+                trackedTextLength = codeLen,
+                keysQueued = inputCommands.hasPendingCommands,
+                msSinceLastWrite = elapsedMs,
+            )) return false
         val value = currentInputConnection?.let { connection ->
             runCatching { connection.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) }.getOrNull()
         } ?: return false
@@ -6270,14 +6367,60 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         }
     }
 
-    /** 固定键盘比窗口窄时才用得上；系统不支持输入框范围（Android 13 以下）或输入框不回就照旧避让。 */
+    /** 请求输入框屏幕位置与矩阵缩放：用于固定窄键盘避让以及小窗模式自动切入悬浮键盘。 */
     private fun requestSoftEditorBounds() {
-        if (hasHardwareKeyboard || !AndroidPlatform.cursorAnchorFilter || uiState.value.isFloatingMode) return
-        currentInputConnection?.let { requestLineLayout(it) }
+        if (hasHardwareKeyboard) return
+        val autoFreeform = SettingsPreferences.isAutoFloatingSmallWindowEnabled(this)
+        if (uiState.value.isFloatingMode && !freeformAutoFloating) return
+        val ic = currentInputConnection ?: return
+        if (AndroidPlatform.cursorAnchorFilter) {
+            requestLineLayout(ic)
+        } else if (autoFreeform) {
+            runCatching { ic.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE) }
+        }
     }
 
     private fun noteSoftEditorBounds(info: CursorAnchorInfo) {
         val bounds = runCatching { resolveHardwareEditorBounds(info) }.getOrNull()
+        val anchor = runCatching { resolveHardwareCursorAnchor(info) }.getOrNull()
+        val (scaleX, scaleY) = runCatching { FreeformSmallWindow.matrixScale(info.matrix) }.getOrDefault(1f to 1f)
+        val decor = window.window?.decorView
+        val hostW = maxOf(
+            if (::keyboardContainer.isInitialized) keyboardContainer.width else 0,
+            decor?.width ?: 0,
+            resources.displayMetrics.widthPixels,
+        )
+        val hostH = maxOf(
+            if (::keyboardContainer.isInitialized) keyboardContainer.height else 0,
+            decor?.height ?: 0,
+            resources.displayMetrics.heightPixels,
+        )
+        val isLandscape = resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
+
+        if (SettingsPreferences.isAutoFloatingSmallWindowEnabled(this) &&
+            !uiState.value.isCompact && !uiState.value.showKeyboardResize && !settingsPreviewEditor) {
+            if (!isLandscape && freeformAutoFloating) {
+                exitFreeformAutoFloating(restoreSaved = true)
+            } else if (isLandscape && (!uiState.value.isFloatingMode || freeformAutoFloating) && !freeformAutoDismissedForSession) {
+                val hint = FreeformSmallWindow.detect(
+                    editorBounds = bounds,
+                    cursorAnchor = anchor,
+                    matrixScaleX = scaleX,
+                    matrixScaleY = scaleY,
+                    hostWidthPx = hostW,
+                    hostHeightPx = hostH,
+                    density = resources.displayMetrics.density,
+                    isLandscape = true,
+                    editorExtraHint = FreeformSmallWindow.hasEditorFreeformHint(currentInputEditorInfo),
+                )
+                if (hint.isFreeform) {
+                    lastFreeformLandscapePackage = currentInputEditorInfo?.packageName
+                    lastFreeformLandscapeAtMs = android.os.SystemClock.uptimeMillis()
+                    enterFreeformAutoFloating(hint)
+                }
+            }
+        }
+
         if (bounds == softEditorBoundsOnScreen) return
         softEditorBoundsOnScreen = bounds
         // 重新上报避让：relayout 触发 traversal，onComputeInsets 按新的输入框范围算。
@@ -6348,6 +6491,8 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         refreshKeyboardBottomPadding()
         if (newConfig.screenWidthDp > newConfig.screenHeightDp) {
             closeToolPanel()
+        } else if (freeformAutoFloating) {
+            freeformAutoFloating = false
         }
         // Its results were sized for the old screen; rotating closes search like other panels.
         closeClipboardSearch(openBoard = false)
@@ -6732,6 +6877,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         closeClipboardSearch(openBoard = false)
         super.onFinishInputView(finishingInput)
         softEditorBoundsOnScreen = null
+        if (finishingInput) exitFreeformAutoFloating(restoreSaved = true)
         runtimeObserver?.stop()
         com.kingzcheung.xime.stats.TypingStats.flush()
         com.kingzcheung.xime.report.TypoReports.onEditorEnded()
@@ -7238,7 +7384,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             "sel=$selStart/$selEnd before=${before?.length} after=${after?.length} located=${region != null} " +
             "adopted=$adopted replay=$replay")
         if (!adopted || region == null) return
-        inlineComposition.adopted(handoff.code, region.start)
+        inlineComposition.adopted(handoff.code, region.start, android.os.SystemClock.uptimeMillis())
         // 光标前文字混着编码，不拿来回答；等宿主报来。
         (ic as? TrackedInputConnection)?.memory?.started(-1, -1, enabled = true)
         if (!replay) return
@@ -7262,7 +7408,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     /** 标记刚向输入框写入了 composing 文本；拼音编码同时记下文字（语音 partial 不记）。 */
     internal fun markInputBoxComposing(text: String? = null) {
-        inlineComposition.shown(text)
+        inlineComposition.shown(text, android.os.SystemClock.uptimeMillis())
     }
 
     /** 输入框里的光标已挪到读音第 [offset] 个字后面（日语光标在读音中间）。 */
@@ -7400,11 +7546,22 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         val adopted = runCatching {
             ic.beginBatchEdit()
             try {
-                ic.setComposingRegion(region.start, region.end).also { ok ->
-                    // 宿主把光标放进编码中间（早一个字）时放回拼音光标原处，免得被当成在拼音里移了光标。
-                    val caret = region.start + inlineComposition.caret
-                    if (ok && selStart == selEnd && selStart in region.start..region.end && selStart != caret) ic.setSelection(caret, caret)
+                val spanMatchedExact = (region.end - region.start) == code.length
+                val ok = if (spanMatchedExact) {
+                    ic.setComposingRegion(region.start, region.end)
+                } else {
+                    // 美团商家等 RN/WebView 快打重启导致宿主丢分隔符或回滚 1~2 字母时，
+                    // 先圈出残余拼音再写回完整 code，保持 Rime 组合与候选词无缝延续。
+                    ic.setComposingRegion(region.start, region.end) && ic.setComposingText(code, 1)
                 }
+                if (ok) {
+                    inlineComposition.adopted(code, region.start, android.os.SystemClock.uptimeMillis())
+                    val caret = region.start + inlineComposition.caret
+                    if (spanMatchedExact && selStart == selEnd && selStart in region.start..region.end && selStart != caret) {
+                        ic.setSelection(caret, caret)
+                    }
+                }
+                ok
             } finally { ic.endBatchEdit() }
         }.getOrDefault(false)
         if (!adopted) return false
@@ -8028,10 +8185,14 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             return
         } else if (state.isFloatingMode) {
             outInsets.apply {
-                contentTopInsets = resources.displayMetrics.heightPixels
-                visibleTopInsets = resources.displayMetrics.heightPixels
+                val decor = window.window?.decorView
+                // 悬浮模式必须上报完整窗口高度（含导航栏/挖孔区），保证系统看到 imeBottomInset == 0，
+                // 彻底避免 HyperOS/MIUI 小窗被顶升或压缩变形。
+                val fullHeight = maxOf(decor?.height ?: 0, resources.displayMetrics.heightPixels)
+                contentTopInsets = fullHeight
+                visibleTopInsets = fullHeight
                 touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-                val decor = window.window?.decorView ?: return
+                if (decor == null) return
                 if (currentEffectiveKeyboardHeight <= 0) {
                     val isLandscape = resources.configuration.screenWidthDp > resources.configuration.screenHeightDp
                     val kbH = KeyboardHeightProfiles.floating(

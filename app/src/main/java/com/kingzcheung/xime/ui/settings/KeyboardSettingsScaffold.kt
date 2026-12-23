@@ -198,14 +198,16 @@ internal fun KeyboardSettingsScaffold(
         if (visible) previewOwnsIme = true
         else if (imeBottom == 0) previewOwnsIme = false
     }
+    val palette = rememberLiquidAppPalette()
     Box(modifier) {
-    Scaffold(modifier = Modifier.fillMaxSize(), containerColor = MaterialTheme.colorScheme.surface, topBar = {
-        TopAppBar(title = { Text(title) }, navigationIcon = {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回") }
-        }, actions = {
+    LiquidAmbientBackdrop(palette)
+    Scaffold(modifier = Modifier.fillMaxSize(), containerColor = androidx.compose.ui.graphics.Color.Transparent, topBar = {
+        LiquidSettingsTopBar(title = title, onBack = onBack, palette = palette, actions = {
             actions()
-            if (visible) TextButton(onClick = { autoShow = false; editor?.hidePreview() }) { Text("收起键盘") }
-        }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface))
+            if (visible) TextButton(onClick = { autoShow = false; editor?.hidePreview() }) {
+                Text("收起键盘", color = palette.accent)
+            }
+        })
     }) { padding ->
         // 预览键盘显示时页面不再整体顶到键盘上方（原来两侧镂空处只剩一块纯色底，11-01 平板截图）：
         // 列表铺到键盘后面，末尾留出键盘那段。真实输入框弹出的键盘照旧把页面顶上去。
@@ -234,12 +236,14 @@ internal fun KeyboardSettingsScaffold(
                 FilledTonalButton(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = SHOW_KEYBOARD_BUTTON_MARGIN)
                         .fillMaxWidth(0.54f).widthIn(max = 280.dp).heightIn(min = 48.dp).testTag("show-keyboard-button"),
-                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurface),
-                    // 浮在列表上面：带一点阴影，和后面滚过的设置分得开。
-                    elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 3.dp, pressedElevation = 3.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = palette.cardFill,
+                        contentColor = palette.accent,
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(0.85.dp, palette.cardRimBrush),
+                    elevation = ButtonDefaults.filledTonalButtonElevation(defaultElevation = 4.dp, pressedElevation = 2.dp),
                     onClick = {
-                        // 已选中 CyIME：直接打开试打框，键盘弹出就能打字。
+                        // 已选中 18输入法：直接打开试打框，键盘弹出就能打字。
                         when {
                             selected -> typing = true
                             enabled -> imm?.showInputMethodPicker()
@@ -247,7 +251,7 @@ internal fun KeyboardSettingsScaffold(
                         }
                         autoShow = true
                     },
-                ) { Text(if (selected) "显示键盘" else if (enabled) "选择 CyIME" else "启用 CyIME") }
+                ) { Text(if (selected) "显示键盘" else if (enabled) "选择 18输入法" else "启用 18输入法") }
               }
             }
         }

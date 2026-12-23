@@ -116,26 +116,9 @@ fun SpeechToTextSettingsContent(
         mutableStateOf(SettingsPreferences.isSttDebugRecord(context))
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text("语音转文本", style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                ),
-            )
-        }
+    LiquidSettingsScaffold(
+        title = "语音转文本",
+        onBack = onBack,
     ) { padding ->
         Column(
             modifier = Modifier
@@ -151,9 +134,8 @@ fun SpeechToTextSettingsContent(
             var sttEnabled by remember { mutableStateOf(SettingsPreferences.isSttEnabled(context)) }
             SettingsSection(title = "语音输入") {
                 SettingsToggleItem(icon = Icons.TwoTone.GraphicEq, title = "语音转文本",
-                    subtitle = if (sttEnabled) "点工具栏麦克风说话，转成文字"
+                    subtitle = if (sttEnabled) "点工具栏或底部麦克风说话，转成文字"
                         else "关着时不显示麦克风，也不下载语音模型",
-                    subtitleJumps = listOf("按键与手势 › 长按空格"),
                     checked = sttEnabled, onCheckedChange = { sttEnabled = it; SettingsPreferences.setSttEnabled(context, it) })
                 // 连续语音：别人提的需求，默认关（VoicePillResume）。只在语音打开时生效，关着语音就不显示。
                 // 原名「开车连续语音」：开车只是用户举的例子（11-12），改叫连续语音、换掉汽车图标；设置键名不变。

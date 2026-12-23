@@ -742,8 +742,8 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_SHOW_CORRECTION_MARKS, show).apply()
     }
 
-    /** 学到的词在候选右上角画小圆点（原来是小铅笔），默认显示（用户 11-19 要一个开关）；关掉只是不画，照常学习。 */
-    fun showLearnedMark(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SHOW_LEARNED_MARK, true)
+    /** 学到的词在候选右上角画小圆点/小铅笔，18输入法默认关闭，保持候选栏极简纯净（仍照常学习）。 */
+    fun showLearnedMark(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SHOW_LEARNED_MARK, false)
 
     fun setShowLearnedMark(context: Context, show: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SHOW_LEARNED_MARK, show).apply()
@@ -771,8 +771,8 @@ object SettingsPreferences {
         CandidateCommentMode.entries.firstOrNull { it.name == stored }?.let { return it }
         // Existing explicit ON means ON, never silently reinterpret it as AUTO.
         return if (prefs.contains(KEY_SHOW_CANDIDATE_COMMENTS)) {
-            if (prefs.getBoolean(KEY_SHOW_CANDIDATE_COMMENTS, true)) CandidateCommentMode.SHOW else CandidateCommentMode.HIDE
-        } else CandidateCommentMode.AUTO
+            if (prefs.getBoolean(KEY_SHOW_CANDIDATE_COMMENTS, false)) CandidateCommentMode.SHOW else CandidateCommentMode.HIDE
+        } else CandidateCommentMode.HIDE
     }
 
     fun setCandidateCommentMode(context: Context, mode: CandidateCommentMode) {
@@ -1225,6 +1225,23 @@ object SettingsPreferences {
                     com.kingzcheung.xime.service.FeedbackManager.SOUND_STYLE_IOS18,
                 )
                 putBoolean("ios18_fork_defaults_v3", true)
+            }.apply()
+        }
+        if (!prefs.getBoolean("ios18_fork_defaults_v4", false)) {
+            prefs.edit().apply {
+                // 注释默认隐藏、学习标记默认关闭、小窗自动悬浮默认开启
+                putString(KEY_CANDIDATE_COMMENT_MODE, CandidateCommentMode.HIDE.name)
+                putBoolean(KEY_SHOW_CANDIDATE_COMMENTS, false)
+                putBoolean(KEY_SHOW_LEARNED_MARK, false)
+                putBoolean(KEY_AUTO_FLOATING_SMALL_WINDOW, true)
+                // 模糊音默认全开（除「九键按数字也模糊」保持关）
+                putStringSet(
+                    SpellingPatches.FUZZY_KEY,
+                    SpellingPatches.Fuzzy.entries.mapTo(HashSet()) { it.id },
+                )
+                putBoolean(SpellingPatches.FUZZY_T9_DIGITS_KEY, false)
+                putBoolean("ios18_fork_defaults_v4", true)
+                putBoolean("ios18_fork_defaults_v4_fuzzy_pending", true)
             }.apply()
         }
     }
@@ -1927,6 +1944,13 @@ object SettingsPreferences {
     // ── 悬浮键盘设置 ──
 
     private const val KEY_FLOATING_MODE = "floating_mode"
+    /** 小窗（Freeform / 游戏挂微信小窗）自动切换紧凑悬浮键盘并零挤压避让，默认开启。 */
+    internal const val KEY_AUTO_FLOATING_SMALL_WINDOW = "auto_floating_small_window"
+    fun isAutoFloatingSmallWindowEnabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_AUTO_FLOATING_SMALL_WINDOW, true)
+    fun setAutoFloatingSmallWindowEnabled(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_AUTO_FLOATING_SMALL_WINDOW, enabled).apply()
+    }
     /** 展开菜单里直接编辑快捷入口（PR #232）；默认关，关着时菜单和以前一样，排列在「排列」面板里改。 */
     internal const val KEY_INLINE_QUICK_ACTION_EDITING = "inline_quick_action_editing"
     fun inlineQuickActionEditing(context: Context): Boolean = getPrefs(context).getBoolean(KEY_INLINE_QUICK_ACTION_EDITING, false)

@@ -105,7 +105,9 @@ object SpellingPatches {
     }
 
     fun fuzzy(context: Context): Set<Fuzzy> {
-        val ids = SettingsPreferences.getPrefsPublic(context).getStringSet(FUZZY_KEY, null).orEmpty()
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        if (!prefs.contains(FUZZY_KEY)) return Fuzzy.entries.toCollection(linkedSetOf())
+        val ids = prefs.getStringSet(FUZZY_KEY, null).orEmpty()
         return Fuzzy.entries.filterTo(linkedSetOf()) { it.id in ids }
     }
 

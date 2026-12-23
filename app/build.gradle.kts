@@ -124,8 +124,8 @@ android {
         // 按发布批次定号：兼容修复升 PATCH，兼容功能升 MINOR 并归零 PATCH。
         // 不兼容变更升 MAJOR；日常编辑不逐次升号。完整规则见 docs/packaging.md。
         // versionCode 是独立递增的交付序号；同批普通版与内置版共用。
-        versionCode = 6
-        versionName = "0.0.6"
+        versionCode = 10
+        versionName = "0.0.10"
 
 
         // Isolated Compose rendering on a local x86 emulator; ordinary device tests keep the full app.
@@ -308,7 +308,7 @@ android {
         packaging.jniLibs.excludes.add("**/libCyAzooKey.so")
     }
     // 18输入法深度精简：剔除未使用的手写、KaTeX、内置插件市场、日语/小语种、五笔、笔画/仓颉/注音/辅助码、滑行词库与离线翻译；
-    // 完整保留离线语音（libonnxruntime.so / libsherpa-onnx-jni.so / speech）与中文 26 键/九键 Rime 词库。
+    // 完整保留离线语音（libonnxruntime.so / libsherpa-onnx-jni.so / speech）与中文 26 键/九键 Rime 词库（含 t9 依赖的 pinyin_simp）。
     listOf(
         "<dir>handwriting",
         "<dir>katex",
@@ -316,8 +316,18 @@ android {
         "<dir>rime_japanese",
         "<dir>rime_letters",
         "<dir>gloss",
-        "wubi86*.yaml",
-        "wubi98*.yaml",
+        "wubi86.dict.yaml",
+        "wubi86_extra.dict.yaml",
+        "wubi86_user.dict.yaml",
+        "wubi86.schema.yaml",
+        "wubi86_pinyin.schema.yaml",
+        "wubi86_trad.schema.yaml",
+        "wubi86_trad_pinyin.schema.yaml",
+        "wubi98.dict.yaml",
+        "wubi98.schema.yaml",
+        "handwriting.schema.yaml",
+        "squirrel.custom.yaml",
+        "trime.custom.yaml",
         "stroke_phrase.dict.yaml",
         "stroke.dict.yaml",
         "stroke.schema.yaml",

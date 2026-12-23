@@ -474,7 +474,7 @@ private fun KeySoundCapturableSetting() {
     }
 }
 
-/** 按键音色三选一：默认 iOS 18 原生风格，保留 Rain75 紫薇轴与经典音色，切换即试听。 */
+/** 按键音色 7 套可选：默认 iOS 18 原生风格，新增水滴气泡、复古打字机、木鱼禅音、青轴机械、紫薇轴与经典音色，点击即试听。 */
 @Composable
 private fun KeySoundStyleSetting() {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -485,34 +485,49 @@ private fun KeySoundStyleSetting() {
     }
     androidx.compose.runtime.DisposableEffect(previewFeedback) { onDispose { previewFeedback.release() } }
     var style by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf(com.kingzcheung.xime.service.FeedbackManager.resolveKeySoundStyle(
-            prefs.getString(key, null), hardware = false))
+        androidx.compose.runtime.mutableStateOf(
+            com.kingzcheung.xime.service.FeedbackManager.resolveKeySoundStyle(
+                prefs.getString(key, null),
+                hardware = false,
+            ),
+        )
     }
     Column(modifier = Modifier.settingsSearchAnchor("按键音色").padding(16.dp)) {
         Text(text = "按键音色", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Text(text = "选好立即生效，点击可试听", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(8.dp))
-        val rowHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
-            // 标题按两行算：「Rain75 紫薇轴」在窄屏要换行才放得下。
-            HAPTIC_CARD_TEXT_HEIGHT.toDp() + MaterialTheme.typography.bodyMedium.lineHeight.toDp() * 2
-        } + 4.dp + 32.dp + 6.dp + 4.dp
-        Row(modifier = Modifier.fillMaxWidth().height(maxOf(104.dp, rowHeight)),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                Triple(com.kingzcheung.xime.service.FeedbackManager.SOUND_STYLE_IOS18, "iOS 18 原生", "◉" to "默认 · 清脆轻击"),
-                Triple("mahjong", "Rain75 紫薇轴", "▣" to "机械线性轴"),
-                Triple("default", "经典音色", "♪" to "键盘原音"),
-            ).forEach { (value, label, art) ->
-                IllustratedChoiceCard(label, style == value, onClick = {
-                    style = value
-                    prefs.edit().putString(key, value).apply()
-                    previewFeedback.playKeySound("standard")
-                }, modifier = Modifier.weight(1f), tag = "key-sound-style:$value", titleMaxLines = 2) {
-                    val primary = MaterialTheme.colorScheme.primary
-                    Text(art.first, fontSize = 20.sp, lineHeight = 24.sp, color = primary)
-                    Spacer(Modifier.height(4.dp))
-                    Text(art.second, fontSize = 12.sp, lineHeight = 16.sp, color = primary, maxLines = 1)
+        Text(
+            text = "共 7 套风格音色，选好立即生效，点按卡片即可试听",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.kingzcheung.xime.service.FeedbackManager.ALL_SOUND_STYLES.chunked(2).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(92.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    rowItems.forEach { item ->
+                        IllustratedChoiceCard(
+                            title = item.title,
+                            selected = style == item.id,
+                            onClick = {
+                                style = item.id
+                                prefs.edit().putString(key, item.id).apply()
+                                previewFeedback.playKeySound("standard")
+                            },
+                            modifier = Modifier.weight(1f),
+                            tag = "key-sound-style:${item.id}",
+                            titleMaxLines = 1,
+                        ) {
+                            val primary = MaterialTheme.colorScheme.primary
+                            Text(item.glyph, fontSize = 18.sp, lineHeight = 20.sp, color = primary)
+                            Spacer(Modifier.height(3.dp))
+                            Text(item.subtitle, fontSize = 11.sp, lineHeight = 14.sp, color = primary, maxLines = 1)
+                        }
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }

@@ -184,97 +184,71 @@ fun AboutContent(
     }
     var launchAdEgg by remember { mutableStateOf(SettingsPreferences.isLaunchAdEggEnabled(context)) }
     
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text("关于") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        }
-    ) { paddingValues ->
+    val palette = rememberLiquidAppPalette()
+    LiquidSettingsScaffold(title = "关于", onBack = onBack) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(padding)
                 .settingsVerticalScroll()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // App 信息
-                Card(
+            LiquidGlassCard(palette = palette, contentPadding = 18.dp) {
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(
+                    Text(
+                        text = "18输入法",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.accent
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "基于开源输入法 CyIME（Cyletix 维护）深度定制的 iOS 18 原生风格与液态玻璃输入法，使用独立包名 io.github.azeocy.ime18。保留离线 Rime 引擎、26 键/九键、离线语音与智能预测核心能力，专注极简美观与跟手流畅体验。遵循 GNU GPLv3 开源协议。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = palette.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "版本 ${AppInfo.versionName} (${AppInfo.versionCode})",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "构建: ${AppInfo.gitHash}",
+                        fontSize = 12.sp,
+                        color = palette.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .clickable { uriHandler.openUri(AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(context))) },
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "18输入法",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = palette.accent
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "基于开源输入法 CyIME（Cyletix 维护）深度定制的 iOS 18 原生风格与液态玻璃输入法，使用独立包名 io.github.azeocy.ime18。保留离线 Rime 引擎、26 键/九键、离线语音与智能预测核心能力，专注极简美观与跟手流畅体验。遵循 GNU GPLv3 开源协议。",
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "版本 ${AppInfo.versionName} (${AppInfo.versionCode})",
+                            text = "查看最新版本",
                             fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontWeight = FontWeight.Medium,
+                            color = palette.accent
                         )
-                        Text(
-                            text = "构建: ${AppInfo.gitHash}",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                // 国内打开魔搭上的同一份安装包，海外打开 GitHub 发布页。
-                                .clickable { uriHandler.openUri(AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(context))) },
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "查看最新版本",
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
                     }
                 }
+            }
             
             SettingsSection(title = "项目与开源") {
                 AboutSettingsRow(
@@ -444,28 +418,18 @@ fun AboutContent(
             }
             
             // 设备信息
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp)
-                    ) {
-                        Text(
-                            text = "设备信息",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        InfoRow(label = "系统版本", value = AppInfo.androidVersion)
-                        InfoRow(label = "设备型号", value = AppInfo.deviceModel)
-                    }
-                }
+            LiquidGlassCard(palette = palette, contentPadding = 16.dp) {
+                Text(
+                    text = "设备信息",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                InfoRow(label = "系统版本", value = AppInfo.androidVersion)
+                InfoRow(label = "设备型号", value = AppInfo.deviceModel)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
@@ -478,51 +442,48 @@ private fun AboutSettingsRow(
     onClick: () -> Unit,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val palette = rememberLiquidAppPalette()
     Row(
         modifier = Modifier
             .settingsSearchAnchor(title)
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(16.dp))
+        LiquidIconBadge(
+            icon = icon,
+            tint = palette.accent,
+            palette = palette,
+            size = 38.dp,
+            iconSize = 20.dp,
+        )
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                color = palette.textPrimary,
+                fontSize = 15.5.sp,
                 fontWeight = FontWeight.Medium
             )
             if (!subtitle.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.textSecondary,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
                 )
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         if (trailing != null) {
             trailing()
         } else {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = palette.textSecondary.copy(alpha = 0.72f)
             )
         }
     }
@@ -530,6 +491,7 @@ private fun AboutSettingsRow(
 
 @Composable
 private fun InfoRow(label: String, value: String) {
+    val palette = rememberLiquidAppPalette()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -539,12 +501,12 @@ private fun InfoRow(label: String, value: String) {
         Text(
             text = label,
             fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = palette.textSecondary
         )
         Text(
             text = value,
             fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface
+            color = palette.textPrimary
         )
     }
 }
@@ -554,46 +516,20 @@ private fun InfoRow(label: String, value: String) {
 fun PrivacyPolicyContent(
     onBack: () -> Unit
 ) {
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text("隐私策略") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        }
-    ) { paddingValues ->
+    val palette = rememberLiquidAppPalette()
+    LiquidSettingsScaffold(title = "隐私策略", onBack = onBack) { padding ->
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
-            modifier = Modifier.settingsGutterScroll(listState)
+            modifier = Modifier
+                .settingsGutterScroll(listState)
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
+                .padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         ) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp)
-                    ) {
+                LiquidGlassCard(palette = palette, contentPadding = 18.dp) {
+                    Column {
                         Text(
                             text = "18输入法 隐私策略",
                             fontSize = 18.sp,
@@ -668,76 +604,51 @@ fun LicensesContent(
     onBack: () -> Unit
 ) {
     val uriHandler = LocalUriHandler.current
-    
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text("开源许可证") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
-            )
-        }
-    ) { paddingValues ->
+    val palette = rememberLiquidAppPalette()
+
+    LiquidSettingsScaffold(title = "开源许可证", onBack = onBack) { padding ->
         val listState = rememberLazyListState()
         LazyColumn(
             state = listState,
-            modifier = Modifier.settingsGutterScroll(listState)
+            modifier = Modifier
+                .settingsGutterScroll(listState)
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(padding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(AppInfo.dependencies) { item ->
-                Card(
+                LiquidGlassCard(
+                    palette = palette,
+                    contentPadding = 16.dp,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            uriHandler.openUri(item.url)
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .clickable { uriHandler.openUri(item.url) },
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .visualMaterial(VisualStyles.current, 12.dp, level = MaterialLevel.RAISED)
-                            .padding(16.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = item.name,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = item.license,
-                            fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.primary
+                            text = item.name,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.textPrimary
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = null,
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = item.license,
+                        fontSize = 13.5.sp,
+                        color = palette.accent
+                    )
                 }
             }
         }

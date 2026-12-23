@@ -14,9 +14,14 @@ internal class InlineCompositionTracker {
     /** Offset in the last composing text. Ordinary setComposingText(..., 1) puts it at the end. */
     var caret = 0
         private set
-    fun shown(text: String?) {
+    /** 最近一次向宿主写入组合文本的单调时钟毫秒数（用于识别快打时的宿主延迟回执）。 */
+    var lastShownUptimeMs: Long = 0L
+        private set
+
+    fun shown(text: String?, nowUptimeMs: Long = 0L) {
         if (!active) start = anchor
         active = true; this.text = text; caret = text?.length ?: 0
+        if (nowUptimeMs > 0L) lastShownUptimeMs = nowUptimeMs
     }
     fun moveCaret(offset: Int) { caret = offset }
 
@@ -35,9 +40,15 @@ internal class InlineCompositionTracker {
      */
     fun selectionReported(selStart: Int, selEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         if (active) {
-            if (text != null && candidatesStart >= 0 && candidatesEnd - candidatesStart == text?.length) {
-                start = candidatesStart
-                hostReportedSpan = true
+            val codeLen = text?.length ?: 0
+            if (codeLen > 0 && candidatesStart >= 0 && candidatesEnd > candidatesStart) {
+                val spanLen = candidatesEnd - candidatesStart
+                // 快打时宿主异步回执的 candidatesEnd 可能比主线程刚写入的拼音短 1~2 个字母；
+                // 仍应尽早锁定组合区起点 start 并标记 hostReportedSpan，确保后续宿主意外丢 span 时可及时修复。
+                if (spanLen == codeLen || start < 0 || candidatesStart == start) {
+                    start = candidatesStart
+                    hostReportedSpan = true
+                }
             }
         } else anchor = if (selStart >= 0 && selStart == selEnd && (candidatesStart < 0 || candidatesStart == candidatesEnd)) selStart else -1
     }
@@ -55,11 +66,12 @@ internal class InlineCompositionTracker {
         return DetachedComposition(start, start + code.length)
     }
 
-    fun ended() { active = false; text = null; start = -1; anchor = -1; hostReportedSpan = false }
+    fun ended() { active = false; text = null; start = -1; anchor = -1; hostReportedSpan = false; lastShownUptimeMs = 0L }
 
     /** 新输入框里找到了宿主带过来的编码（[InlineHandoff]），已重新标成组合区：从 [start] 起接着记。 */
-    fun adopted(text: String, start: Int) {
+    fun adopted(text: String, start: Int, nowUptimeMs: Long = 0L) {
         active = true; this.text = text; caret = text.length; this.start = start; anchor = -1; hostReportedSpan = false
+        if (nowUptimeMs > 0L) lastShownUptimeMs = nowUptimeMs
     }
 
     /** 新的输入连接开始：旧组合区已不可再用，返回其拼音文字供核对。 */
@@ -117,16 +129,60 @@ internal fun locateFrozenCompositionAt(
 }
 
 /**
- * 宿主重启同一个输入框后找回还要接着打的编码。知道编码起点 [start] 时只认那个位置（[extracted] 读宿主文字和它的起始偏移），
- * 不再到光标处找：光标被放回开头时，开头碰巧是同样的字母会认错。不知道起点才在光标处找（[locateDetachedComposition]）。
+ * 宿主重启同一个输入框后找回还要接着打的编码。
+ * - 先在已知起点 [start] 核对宿主全文（[extracted]）；
+ * - 若宿主（如美团商家 MRN / WebView）不返回 extracted 或位置略有漂移，回退到光标前后精确匹配；
+ * - 若仍未命中，再尝试兼容宿主剥离拼音分隔符（' / 空格）后的匹配或快打回滚的前缀匹配。
  */
 internal fun locateResumableComposition(
     text: String?, selStart: Int, selEnd: Int, before: CharSequence?, after: CharSequence?,
     start: Int, extracted: () -> Pair<CharSequence?, Int>?,
-): DetachedComposition? = if (start >= 0) {
-    if (text.isNullOrEmpty()) null
-    else extracted()?.let { (content, contentStart) -> locateFrozenCompositionAt(text, start, content, contentStart) }
-} else locateDetachedComposition(text, selStart, selEnd, before, after)
+): DetachedComposition? {
+    if (text.isNullOrEmpty()) return null
+    if (start >= 0) {
+        extracted()?.let { (content, contentStart) ->
+            locateFrozenCompositionAt(text, start, content, contentStart)?.let { return it }
+        }
+    }
+    locateDetachedComposition(text, selStart, selEnd, before, after)?.let { return it }
+    return locateNormalizedOrPrefixComposition(text, selStart, selEnd, before, after)
+}
+
+/**
+ * 兜底匹配：部分混合容器（React Native / WebView / 受控 EditText）在快打重启输入时，
+ * 可能把拼音中的分隔符（' 或空格）去掉，或回滚成刚输入的前缀（少 1~2 个字母）。
+ * 仅在折叠光标紧邻末尾（after 为空或不含字母）且光标前明确以该拼音/前缀结尾时才命中。
+ */
+internal fun locateNormalizedOrPrefixComposition(
+    text: String?, selStart: Int, selEnd: Int, before: CharSequence?, after: CharSequence?,
+): DetachedComposition? {
+    if (text.isNullOrEmpty() || selStart <= 0 || selStart != selEnd || before.isNullOrEmpty()) return null
+    val compact = text.filter { it != '\'' && it != ' ' }
+    if (compact.isEmpty()) return null
+    // 1) 分隔符被宿主剥离（如 wo'de -> wode）
+    if (compact != text && before.endsWith(compact)) {
+        val start = selStart - compact.length
+        if (start >= 0) return DetachedComposition(start, selStart)
+    }
+    // 2) 快打时宿主回滚了末尾 1~2 个字母（如写了 ni'hao，宿主框里还是 ni'ha 或 niha）
+    val maxDrop = minOf(2, text.length - 1)
+    for (drop in 1..maxDrop) {
+        val rawPrefix = text.dropLast(drop).trimEnd('\'', ' ')
+        if (rawPrefix.isNotEmpty() && before.endsWith(rawPrefix)) {
+            val start = selStart - rawPrefix.length
+            if (start >= 0) return DetachedComposition(start, selStart)
+        }
+    }
+    val maxCompactDrop = minOf(2, compact.length - 1)
+    for (drop in 1..maxCompactDrop) {
+        val compactPrefix = compact.dropLast(drop)
+        if (compactPrefix.isNotEmpty() && before.endsWith(compactPrefix)) {
+            val start = selStart - compactPrefix.length
+            if (start >= 0) return DetachedComposition(start, selStart)
+        }
+    }
+    return null
+}
 
 /**
  * 宿主报来的组合区还在（[candidatesStart] < [candidatesEnd]），选区却整个或部分落在它外面：
@@ -137,6 +193,37 @@ internal fun inlineCaretOutsideSpan(selStart: Int, selEnd: Int, candidatesStart:
     val from = minOf(selStart, selEnd)
     val to = maxOf(selStart, selEnd)
     return from < candidatesStart || to > candidatesEnd
+}
+
+/**
+ * 精准判定光标是否真的离开了当前组合区（排除美团商家等 RN/WebView 输入框快打时的延迟回执误判）：
+ * - 按键队列仍有未处理按键时绝不误断；
+ * - 若已知组合区起点 [trackedStart]，且当前选区仍落在 [trackedStart .. trackedStart + trackedTextLength] 内，
+ *   说明只是宿主回传的 candidatesEnd 滞后于刚写入的最新拼音长度；
+ * - 若宿主报出的组合区长度与当前拼音长度不一致，且距离最近一次 setComposingText < 240ms，视为快打异步抖动忽略。
+ */
+internal fun inlineCaretTrulyLeftComposition(
+    selStart: Int,
+    selEnd: Int,
+    candidatesStart: Int,
+    candidatesEnd: Int,
+    trackedStart: Int,
+    trackedTextLength: Int,
+    keysQueued: Boolean,
+    msSinceLastWrite: Long,
+): Boolean {
+    if (keysQueued || trackedTextLength <= 0) return false
+    if (!inlineCaretOutsideSpan(selStart, selEnd, candidatesStart, candidatesEnd)) return false
+    val from = minOf(selStart, selEnd)
+    val to = maxOf(selStart, selEnd)
+    if (trackedStart >= 0 && from >= trackedStart && to <= trackedStart + trackedTextLength) {
+        return false
+    }
+    val reportedSpanLen = candidatesEnd - candidatesStart
+    if (reportedSpanLen != trackedTextLength && msSinceLastWrite in 0L until 240L) {
+        return false
+    }
+    return true
 }
 
 /** 宿主重启同一个输入框时，正在打的东西怎么接着用（见 XimeInputMethodService.resumeCompositionAfterRestart）。 */

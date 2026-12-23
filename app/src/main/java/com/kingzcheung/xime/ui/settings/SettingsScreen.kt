@@ -110,7 +110,6 @@ fun SettingsScreen(
             androidx.compose.runtime.CompositionLocalProvider(LocalSettingsSearchAnchors provides false) {
                 SettingsMainContent(
                     onNavigateToHardwareKeyboard = { navController.navigate(SettingsRoutes.HardwareKeyboard) },
-                    onNavigateToLanguages = { navController.navigate("languages") },
                     onNavigateToSchema = { navController.navigate(SettingsRoutes.Schema) },
                     onNavigateToMarket = { navController.navigate(SettingsRoutes.Market) },
                     onNavigateToTheme = { navController.navigate(SettingsRoutes.Theme) },
@@ -120,7 +119,6 @@ fun SettingsScreen(
                     onNavigateToPlugins = { navController.navigate(SettingsRoutes.Plugins) },
                     onNavigateToModelLocal = { navController.navigate(SettingsRoutes.ModelLocal) },
                     onNavigateToHandwritingTraining = { navController.navigate(SettingsRoutes.HandwritingTraining) },
-                    onNavigateToSmartPrediction = { navController.navigate(SettingsRoutes.SmartPrediction) },
                     onNavigateToSpeechToText = { navController.navigate(SettingsRoutes.SpeechToText) },
                     onNavigateToAbout = { navController.navigate(SettingsRoutes.About) },
                     onNavigateToClipboard = { navController.navigate(SettingsRoutes.ClipboardPanel) },
@@ -131,26 +129,7 @@ fun SettingsScreen(
         }
         composable(SettingsRoutes.TypingStats) { TypingStatsScreen { navController.popBackStack() } }
         composable(SettingsRoutes.HardwareKeyboard) { HardwareKeyboardSettingsContent { navController.popBackStack() } }
-        composable("languages") {
-            LanguageSettingsContent(onBack = { navController.popBackStack() },
-                onOpenSchemaResources = { navController.navigate(SettingsRoutes.Schema) },
-                onImportSchema = { navController.navigate(SettingsRoutes.SchemaImport) },
-                onOpenDoublePinyin = { navController.navigate(SettingsRoutes.DoublePinyin) },
-                onOpenAuxCode = { navController.navigate(SettingsRoutes.AuxCode) },
-                onOpenChineseInput = { navController.navigate(SettingsRoutes.ChineseInput) },
-                onOpenEnglishInput = { navController.navigate(SettingsRoutes.EnglishInput) },
-                onOpenJapaneseInput = { navController.navigate(SettingsRoutes.JapaneseInput) })
-        }
-        composable(SettingsRoutes.ChineseInput) { ChineseInputSettingsContent { navController.popBackStack() } }
-        composable(SettingsRoutes.EnglishInput) { EnglishInputSettingsContent { navController.popBackStack() } }
-        composable(SettingsRoutes.JapaneseInput) {
-            JapaneseInputSettingsContent(
-                onBack = { navController.popBackStack() },
-                onOpenLookup = { navController.navigate(SettingsRoutes.Dictionary) },
-            )
-        }
-        composable(SettingsRoutes.DoublePinyin) { DoublePinyinSettingsContent { navController.popBackStack() } }
-        composable(SettingsRoutes.AuxCode) { AuxCodeSettingsContent { navController.popBackStack() } }
+        composable(SettingsRoutes.FuzzyPinyin) { FuzzyPinyinSettingsContent { navController.popBackStack() } }
         composable(SettingsRoutes.Schema) {
             val leaveSchema = {
                 if (initialRoute == "schema") {
@@ -192,7 +171,7 @@ fun SettingsScreen(
                 // 方案的已安装管理与「语言与方案 › 已安装的方案」是同一页，不再另开一份本地方案页。
                 onNavigateToLocal = { navController.navigate(SettingsRoutes.Schema) },
                 onNavigateToModelLocal = { navController.navigate(SettingsRoutes.ModelLocal) },
-                onNavigateToLanguages = { navController.navigate("languages") },
+                onNavigateToLanguages = { navController.navigate(SettingsRoutes.LayoutDisplay) },
                 onNavigateToPlugins = {
                     if (navController.previousBackStackEntry?.destination?.route == SettingsRoutes.Plugins)
                         navController.popBackStack()
@@ -293,9 +272,6 @@ fun SettingsScreen(
         }
         composable(SettingsRoutes.GlideContribute) {
             GlideContributeScreen(onBack = { navController.popBackStack() })
-        }
-        composable(SettingsRoutes.SmartPrediction) {
-            SmartPredictionSettingsContent(onBack = { navController.popBackStack() })
         }
         composable(SettingsRoutes.SpeechToText) {
             SpeechToTextSettingsContent(
@@ -430,6 +406,9 @@ fun SettingsScreen(
         }
         composable(SettingsRoutes.ReleaseNotes) {
             ReleaseNotesContent(onBack = { navController.popBackStack() })
+        }
+        composable(SettingsRoutes.ChatPlayground) {
+            ChatPlaygroundScreen(onBack = { navController.popBackStack() })
         }
     }
     }

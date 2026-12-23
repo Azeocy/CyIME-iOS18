@@ -22,6 +22,6 @@ internal fun OcrReviewEditor(text: String, textColor: Color, background: Color, 
     QuickSendFormArea(backgroundColor = Color.Transparent, textColor = textColor, accentColor = accent,
         isFocused = true, initialText = text, cardBgColor = background,
         onClose = { edited, _ -> onSave(edited) }, onCancel = onCancel,
-        onFocusChange = onFocus, onCodeFocusChange = {}, title = null,
+        onFocusChange = onFocus, onCodeFocusChange = {}, title = "拍照识别结果",
         showCode = false, onRetake = onRetake)
 }

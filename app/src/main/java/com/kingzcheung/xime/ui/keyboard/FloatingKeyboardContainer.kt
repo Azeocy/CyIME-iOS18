@@ -723,6 +723,8 @@ internal fun FloatingKeyboardContainer(
                 },
                 // 点一下拖动条也亮出四角角标：亮着时拖角调大小、点角打开调节界面。
                 onTap = { if (onCornerResize != null && rotatedRect == null) highlight.trigger() },
+                // 双击底部导航条：立刻退出小窗悬浮、恢复全宽键盘。
+                onDoubleTap = { onDock() },
             )
         }
 
@@ -938,6 +940,12 @@ private fun UndockHandle(
 internal const val UNDOCK_HANDLE_WIDTH_DP = 96
 internal const val UNDOCK_HANDLE_HEIGHT_DP = 14
 
+/** 双击悬浮底部导航条恢复全宽的时间窗口（ms）。 */
+internal const val FLOATING_BAR_DOUBLE_TAP_MS = 320L
+
+internal fun isFloatingBarDoubleTap(previousTapAtMs: Long, nowMs: Long): Boolean =
+    previousTapAtMs > 0L && (nowMs - previousTapAtMs) in 1L..FLOATING_BAR_DOUBLE_TAP_MS
+
 @Composable
 private fun DragBar(
     modifier: Modifier,
@@ -951,28 +959,40 @@ private fun DragBar(
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
     onTap: () -> Unit = {},
+    onDoubleTap: () -> Unit = {},
 ) {
+    val view = androidx.compose.ui.platform.LocalView.current
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
     val currentOnDrag by rememberUpdatedState(onDrag)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
     val currentOnLockedDrag by rememberUpdatedState(onLockedDrag)
+    val currentLocked by rememberUpdatedState(geometryLocked)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .testTag("floating-drag-bar")
             // 长按锁定/解锁：锁没锁都在，同一个节点。
             .floatingFooterHold(geometryLocked, onHoldPhase, onToggle)
-            // 点按、拖动的节点锁没锁都留着、顺序不变，只按 geometryLocked 重启，锁定时直接不处理：
-            // 锁定、解锁时不增删手势节点，解锁后拖动从新的一次按下开始，和没锁过一样。
-            // 点一下（没拖动）：自己等按下和抬起，不要求按下没被消费，拖动手势先吃掉按下时也认得出点击；
-            // 拖过了触摸阈值时拖动手势会消费移动，这里就不算点击。
-            .pointerInput(geometryLocked) {
-                if (geometryLocked) return@pointerInput
+            // 单击亮角标（未锁定时）、双击立刻恢复全屏（锁定与否均支持，避免小窗卡死）。
+            .pointerInput(Unit) {
+                var lastTapAtMs = 0L
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
-                    if (waitForUpOrCancellation() != null) currentOnTap()
+                    val up = waitForUpOrCancellation()
+                    if (up != null) {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (isFloatingBarDoubleTap(lastTapAtMs, now)) {
+                            lastTapAtMs = 0L
+                            view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            currentOnDoubleTap()
+                        } else {
+                            lastTapAtMs = now
+                            if (!currentLocked) currentOnTap()
+                        }
+                    }
                 }
             }
             .pointerInput(geometryLocked) {

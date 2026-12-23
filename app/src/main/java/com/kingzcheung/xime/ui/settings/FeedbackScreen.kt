@@ -158,19 +158,9 @@ fun FeedbackScreen(onBack: () -> Unit) {
         return
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("问题反馈") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-        },
+    LiquidSettingsScaffold(
+        title = "问题反馈",
+        onBack = onBack,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             Row(

@@ -304,7 +304,7 @@ fun KeyboardView(
     // iOS 18 长按地球仪弹出的 26/9 切换面板自带轻量 GPU 弹簧动效，同样跳过外层裁切揭幕，避免切布局时叠两层动画引发卡顿。
     val activeOverlayRoute = ((page as? KeyboardPage.Overlay) ?: retainedOverlay)?.route
     val symbolPageSwap = activeOverlayRoute is OverlayRoute.Symbol
-    val ios18SchemaSwap = state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID &&
+    val ios18SchemaSwap = com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId) &&
         activeOverlayRoute is OverlayRoute.SchemaList
     val overlayReveal = rememberKeyboardPanelRevealState(page is KeyboardPage.Overlay, overlayVisibility,
         instant = symbolPageSwap || ios18SchemaSwap)
@@ -576,9 +576,9 @@ fun KeyboardView(
         LocalDeleteDrag provides callbacks.startDeleteDrag.takeUnless {
             (page is KeyboardPage.Main && page.type == MainType.HANDWRITING) || !inputPreferences.swipeDistanceDelete },
         LocalDeleteHold provides callbacks.startDeleteHold,
-        com.kingzcheung.xime.ui.theme.LocalIos18Style provides (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID),
+        com.kingzcheung.xime.ui.theme.LocalIos18Style provides com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId),
         LocalEnterKeyColors provides KeyboardThemes.getEnterKeyColor(state.themeId, state.isDarkTheme).let { enterBg ->
-            val fg = if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID &&
+            val fg = if (com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId) &&
                 (0.299f * enterBg.red + 0.587f * enterBg.green + 0.114f * enterBg.blue) < 0.5f) {
                 Color.White
             } else specialKeyTextColor
@@ -727,7 +727,9 @@ fun KeyboardView(
             val cardWidthDp = state.keyboardWidthDp.takeIf { w -> w > 0 }
                 ?: resolvedFixedKeyboardWidth(configuration.screenWidthDp, state.fixedWidthDp)
             !state.isFloatingMode && !resizeActive && !state.isHandwritingMode &&
-                (configuration.smallestScreenWidthDp >= 600 || cardWidthDp < configuration.screenWidthDp - 1)
+                (configuration.smallestScreenWidthDp >= 600 ||
+                    configuration.screenWidthDp > configuration.screenHeightDp ||
+                    cardWidthDp < configuration.screenWidthDp - 1)
         }?.let { change -> { change(true) } },
         rotationDegrees = state.floatingRotation,
         previewRotationState = if (resizeActive && state.isFloatingMode) resizeRotation else null,
@@ -2735,9 +2737,9 @@ fun KeyboardView(
                 else -> null
             }
             Column(Modifier.clipboardUnderlaySize(clipboardPanel, state.keyboardHeightDp).fillMaxSize()
-                .then(when (state.themeId) {
-                    com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID -> Modifier
-                    com.kingzcheung.xime.ui.theme.Ios18Theme.ID -> Modifier.cyLayoutMorph(
+                .then(when {
+                    state.themeId == com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID -> Modifier
+                    com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId) -> Modifier.cyLayoutMorph(
                         layoutKey = state.inputProfile.layout,
                         enabled = underlyingPage is KeyboardPage.Main && !symbolPageShown,
                     )
@@ -3314,27 +3316,36 @@ fun KeyboardView(
             // 面板里换页（菜单进剪贴板、表情和符号互换等）新页快速淡入；符号页打开没有揭幕，打开本身也淡入。
             Box(Modifier.fillMaxSize().then(if ((state.themeId == com.kingzcheung.xime.ui.theme.TransparentGlassTheme.ID &&
                 retainedOverlay?.route is OverlayRoute.Symbol) ||
-                (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID &&
+                (com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId) &&
                 retainedOverlay?.route is OverlayRoute.SchemaList)) Modifier else Modifier.cySwapFadeIn(retainedOverlay?.route?.let { it::class },
                 fadeOnFirst = symbolPageSwap, slideDp = 8.dp))) {
             when (val p = retainedOverlay) {
                 is KeyboardPage.Overlay -> when (p.route) {
-                    is OverlayRoute.Menu -> MenuBar(
-                        state = MenuBarState(
-                            isVisible = true,
-                            isDarkTheme = state.isDarkTheme,
-                            darkMode = state.darkMode,
-                            backgroundColor = keyboardBgColor,
-                            keyBgColor = keyBgColor,
-                            keyTextColor = keyTextColor,
-                            isFloatingMode = state.isFloatingMode,
-                            schemaSwitches = state.schemaSwitches,
-                            isAsciiMode = state.isAsciiMode,
-                        ),
-                        actions = menuQuickActions,
-                        hiddenActions = unusedQuickActions,
-                        modifier = panelMaterial.fillMaxWidth().fillMaxHeight(),
-                    )
+                    is OverlayRoute.Menu -> {
+                        val ios18Menu = com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId)
+                        val displayedMenuActions = if (ios18Menu) {
+                            IOS18_VOICE_MENU_BUTTON_IDS.mapNotNull(::quickAction)
+                        } else {
+                            menuQuickActions
+                        }
+                        MenuBar(
+                            state = MenuBarState(
+                                isVisible = true,
+                                isDarkTheme = state.isDarkTheme,
+                                darkMode = state.darkMode,
+                                backgroundColor = keyboardBgColor,
+                                keyBgColor = keyBgColor,
+                                keyTextColor = keyTextColor,
+                                isFloatingMode = state.isFloatingMode,
+                                schemaSwitches = state.schemaSwitches,
+                                isAsciiMode = state.isAsciiMode,
+                            ),
+                            actions = displayedMenuActions,
+                            hiddenActions = if (ios18Menu) emptyList() else unusedQuickActions,
+                            onClose = { viewModel.closeOverlay() },
+                            modifier = panelMaterial.fillMaxWidth().fillMaxHeight(),
+                        )
+                    }
                     is OverlayRoute.Ocr -> com.kingzcheung.xime.ocr.OcrCameraPanel(
                         active = (page as? KeyboardPage.Overlay)?.route == OverlayRoute.Ocr,
                         background = keyboardBgColor, textColor = keyTextColor, accent = accentColor,
@@ -3357,7 +3368,7 @@ fun KeyboardView(
                         },
                         onSelectLayout = { schemaId ->
                             val switcher = callbacks.onSwitchSchemaForLayout ?: callbacks.onSwitchSchema
-                            if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID && switcher != null) {
+                            if (com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId) && switcher != null) {
                                 // iOS 18 切换 26 键/九键时由 Rime 切换完成后同帧 switchMain(FULL) 原子关闭浮层，
                                 // 避免提前关浮层闪回旧键盘再硬切新键盘引发的双帧卡顿。
                                 switcher(schemaId)
@@ -4276,7 +4287,7 @@ private fun KeyboardBottomRowHost(
     onIos18GlobeLongPress: (() -> Unit)? = null,
     onIos18MicLongPress: (() -> Unit)? = null,
 ) {
-    if (state.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID) {
+    if (com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(state.themeId)) {
         val iconTint = if (state.isDarkTheme) Color.White.copy(alpha = 0.88f) else Color(0xFF50555C)
         val cursorMove = if (LocalKeyboardInputPreferences.current.bottomLiftCursor) callbacks.onCursorMove else null
         val bottomView = androidx.compose.ui.platform.LocalView.current

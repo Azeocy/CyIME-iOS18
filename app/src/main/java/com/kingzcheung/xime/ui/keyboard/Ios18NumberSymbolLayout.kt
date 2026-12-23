@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.ui.theme.Ios18Theme
+import com.kingzcheung.xime.ui.theme.LocalKeyboardPalette
 
 /**
  * iOS 18 原生「123」与「#+=」数字符号键盘（1:1 复刻 iOS 18 简体中文 / 英文 26 键符号页）：
@@ -152,7 +153,7 @@ internal fun Ios18NumberSymbolLayout(
                     controller = swipeBubble,
                     background = keyBackgroundColor,
                     text = keyTextColor,
-                    accent = Ios18Theme.create().accentLight,
+                    accent = LocalKeyboardPalette.current?.accent ?: Ios18Theme.create().accentLight,
                     keyboardWidth = keyboardBounds.width,
                 )
 

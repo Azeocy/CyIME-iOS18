@@ -98,7 +98,7 @@ fun ModelLocalContent(
         AlertDialog(
             onDismissRequest = { pendingUnknownDelete = null },
             title = { Text("删除文件") },
-            text = { Text("删除 ${item.unknownFiles.joinToString("、")}？它不是 CyIME 认得的版本，删除后不能恢复。") },
+            text = { Text("删除 ${item.unknownFiles.joinToString("、")}？它不是 18输入法 认得的版本，删除后不能恢复。") },
             confirmButton = {
                 TextButton(modifier = Modifier.testTag("model-unknown-delete-confirm"), onClick = {
                     pendingUnknownDelete = null
@@ -109,25 +109,13 @@ fun ModelLocalContent(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("模型管理") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.refresh() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
+    LiquidSettingsScaffold(
+        title = "模型管理",
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = { viewModel.refresh() }) {
+                Icon(Icons.Default.Refresh, contentDescription = "刷新")
+            }
         },
     ) { padding ->
         val localModels = uiState.models.filter { it.isDownloaded }

@@ -133,6 +133,19 @@ class XimeApplication : Application(), ImageLoaderFactory {
         com.kingzcheung.xime.settings.LanguagePreferences.initialize(this)
         com.kingzcheung.xime.update.AppUpdater.init(this)
         SettingsPreferences.applyIos18ForkDefaults(this)
+        // 老用户升级到 v0.0.8 后在后台同步写入默认全开模糊音补丁（不含九键按数字模糊），免手动重进设置
+        val prefs = SettingsPreferences.getPrefsPublic(this)
+        if (prefs.getBoolean("ios18_fork_defaults_v4_fuzzy_pending", false)) {
+            applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val rimeDir = java.io.File(filesDir, "rime")
+                    if (rimeDir.exists() && SettingsPreferences.isDeploymentDone(this@XimeApplication)) {
+                        com.kingzcheung.xime.settings.SpellingPatches.apply(this@XimeApplication)
+                    }
+                    prefs.edit().putBoolean("ios18_fork_defaults_v4_fuzzy_pending", false).apply()
+                }
+            }
+        }
         com.kingzcheung.xime.ui.theme.VisualStyles.current = SettingsPreferences.getVisualStyle(this)
         com.kingzcheung.xime.ui.theme.KeyShapes.current = SettingsPreferences.getKeyShape(this)
         com.kingzcheung.xime.ui.theme.IconAppearance.reload(this)

@@ -73,22 +73,9 @@ fun ReleaseNotesContent(onBack: () -> Unit) {
     }
     val releasesPage = AppUpdateCatalog.releasesPage(DownloadMirrors.prefersDomestic(context))
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text("更新内容") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                ),
-            )
-        }
+    LiquidSettingsScaffold(
+        title = "更新内容",
+        onBack = onBack,
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).settingsVerticalScroll().padding(horizontal = 16.dp),
@@ -144,10 +131,10 @@ internal fun ReleaseNoteCard(note: ReleaseNote, current: String, initiallyExpand
     var expanded by remember(note.version) { mutableStateOf(initiallyExpanded) }
     val blocks = remember(note.markdown) { ReleaseNoteMarkdown.withoutTitle(ReleaseNoteMarkdown.blocks(note.markdown)) }
     val newer = AppUpdateCatalog.isNewer(note.version, current)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    val palette = rememberLiquidAppPalette()
+    LiquidGlassCard(
+        palette = palette,
+        contentPadding = 0.dp,
     ) {
         Column {
             Row(

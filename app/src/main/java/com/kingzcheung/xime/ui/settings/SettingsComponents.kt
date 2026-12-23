@@ -72,32 +72,29 @@ fun SettingsSection(
     searchKey: String = title,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val palette = rememberLiquidAppPalette()
     Column {
-        SettingsGroupTitle(title)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shadowElevation = 0.dp
-        ) {
-            Column(Modifier.settingsSearchAnchor(searchKey)
-                .visualMaterial(VisualStyles.current, 12.dp, level = com.kingzcheung.xime.ui.theme.MaterialLevel.RAISED), content = content)
-        }
+        LiquidSectionHeader(title = title, palette = palette)
+        LiquidGlassCard(
+            palette = palette,
+            modifier = Modifier.settingsSearchAnchor(searchKey),
+            content = content,
+        )
     }
 }
 
 /**
- * 列表页（词库、布局管理、已安装的方案）的一行：和 [SettingsSection] 同一种底色和圆角。每行单独放进 LazyColumn，
- * 组里第一行圆上边、最后一行圆下边，中间用和首页一样的细分隔线，几行连起来就是一张卡片，长列表也不用一次排完。
+ * 列表页（词库、布局管理等）的一行：与主界面统一液态玻璃卡片质感。
  */
 @Composable
 internal fun SettingsGroupRow(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val radius = 12.dp
+    val palette = rememberLiquidAppPalette()
+    val radius = 22.dp
     val top = if (index == 0) radius else 0.dp
     val bottom = if (index >= count - 1) radius else 0.dp
     Column(modifier.fillMaxWidth()
         .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
-        .background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        .background(palette.cardFill)) {
         if (index > 0) SettingsRowDivider()
         content()
     }
@@ -106,24 +103,19 @@ internal fun SettingsGroupRow(index: Int, count: Int, modifier: Modifier = Modif
 /** 卡片里两行之间的分隔线，和设置首页相同。 */
 @Composable
 internal fun SettingsRowDivider(modifier: Modifier = Modifier) {
-    HorizontalDivider(modifier.padding(start = 16.dp), thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    val palette = rememberLiquidAppPalette()
+    HorizontalDivider(modifier.padding(start = 16.dp, end = 16.dp), thickness = 0.6.dp, color = palette.divider)
 }
 
-/**
- * 卡片上方的组名。[SettingsSection] 和各页自己排的组名都走这里，所有设置页的组名同一个样子。
- * 组名比卡片里的项大一号、加粗，左边一条主题色短竖条，上方多留一点空：滑得快时也一眼分得出哪是组、哪是项
- * （以前组名是 14sp 主题色小字，比项的标题还小，快速滑动认不出来）。
- */
+/** 卡片上方的组名：与主界面液态玻璃分组标题完全统一。 */
 @Composable
 internal fun SettingsGroupTitle(title: String, modifier: Modifier = Modifier) {
-    Row(modifier.padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp))
-            .background(MaterialTheme.colorScheme.primary))
-        Spacer(Modifier.width(8.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
-    }
+    val palette = rememberLiquidAppPalette()
+    LiquidSectionHeader(
+        title = title,
+        palette = palette,
+        modifier = modifier.padding(top = 6.dp).semantics { heading() },
+    )
 }
 
 /** 卡片下面的一句说明：小字、次要色。提醒色只留给真正的警告。[jumps] 里列出的「」指路点一下跳到那一项（见 [settingsJumpText]）。 */
@@ -163,52 +155,51 @@ fun SettingsItem(
     /** 搜索定位和测试标签用的名字，见 [SettingsSection]。 */
     searchKey: String = title,
 ) {
+    val palette = rememberLiquidAppPalette()
     Row(
         modifier = Modifier
             .settingsSearchAnchor(searchKey)
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 图标圆角背景
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(16.dp))
+        LiquidIconBadge(icon = icon, tint = palette.accent, palette = palette)
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                color = palette.textPrimary,
+                fontSize = 15.5.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (subtitle.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = palette.textSecondary,
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp
+                )
+            }
         }
         if (status != null) {
-            Spacer(Modifier.width(12.dp))
-            Text(status, style = MaterialTheme.typography.labelMedium, color = statusTone.color(),
-                maxLines = 1, modifier = Modifier.testTag("settings-status:$searchKey"))
+            Spacer(Modifier.width(10.dp))
+            LiquidStatusPill(
+                text = status,
+                color = statusTone.color(),
+                palette = palette,
+                modifier = Modifier.testTag("settings-status:$searchKey"),
+            )
         }
         if (showArrow) {
+            Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = palette.textSecondary.copy(alpha = 0.65f),
+                modifier = Modifier.size(19.dp)
             )
         }
     }
@@ -250,6 +241,7 @@ fun SettingsToggleItem(
     enabled: Boolean = true,
 ) {
     val locked = lockMessage != null || !enabled
+    val palette = rememberLiquidAppPalette()
     Row(
         modifier = Modifier
             .settingsSearchAnchor(searchKey)
@@ -259,48 +251,39 @@ fun SettingsToggleItem(
                 else if (onClick != null) Modifier.clickable(onClick = onClick)
                 else Modifier.clickable { onCheckedChange(!checked) }
             )
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(16.dp))
+        LiquidIconBadge(icon = icon, tint = palette.accent, palette = palette, active = checked && !locked)
+        Spacer(modifier = Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                fontSize = 15.5.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = palette.textPrimary
             )
-            // 说明为空时不占一行（如「启用开屏广告」，用户 11-16 要求不写说明）。
-            if (subtitle.isNotEmpty()) Text(
-                text = settingsJumpText(subtitle, subtitleJumps, MaterialTheme.colorScheme.primary),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (subtitle.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = settingsJumpText(subtitle, subtitleJumps, palette.accent),
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    color = palette.textSecondary
+                )
+            }
             if (lockMessage != null) SettingsLockNote(lockMessage)
             costItem?.let { PerformanceCostNote(it) }
             extraCost?.invoke()
         }
-        // 说明写满一行时也不能贴着开关：和其他“标题＋说明＋开关”的行一样留 12dp。
         Spacer(modifier = Modifier.width(12.dp))
         if (showArrow) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = palette.textSecondary.copy(alpha = 0.65f),
+                modifier = Modifier.size(19.dp)
             )
         }
         Switch(
@@ -320,17 +303,24 @@ fun SettingsToggleItem(
  */
 @Composable
 internal fun settingsSwitchColors(): SwitchColors {
+    val palette = rememberLiquidAppPalette()
     val scheme = MaterialTheme.colorScheme
-    fun faded(color: Color) = color.copy(alpha = 0.55f).compositeOver(scheme.surface)
+    fun faded(color: Color) = color.copy(alpha = 0.45f).compositeOver(scheme.surface)
     return SwitchDefaults.colors(
-        disabledCheckedThumbColor = scheme.onPrimary,
-        disabledCheckedTrackColor = faded(scheme.primary),
-        disabledCheckedIconColor = faded(scheme.primary),
+        checkedThumbColor = Color.White,
+        checkedTrackColor = palette.accent,
+        checkedBorderColor = Color.Transparent,
+        uncheckedThumbColor = Color.White.copy(alpha = if (palette.dark) 0.85f else 1f),
+        uncheckedTrackColor = if (palette.dark) Color(0xFF2B303B) else Color(0xFFD5DCE8),
+        uncheckedBorderColor = Color.Transparent,
+        disabledCheckedThumbColor = Color.White.copy(alpha = 0.7f),
+        disabledCheckedTrackColor = faded(palette.accent),
+        disabledCheckedIconColor = faded(palette.accent),
         disabledCheckedBorderColor = Color.Transparent,
         disabledUncheckedThumbColor = faded(scheme.outline),
         disabledUncheckedTrackColor = faded(scheme.surfaceContainerHighest),
         disabledUncheckedIconColor = faded(scheme.surfaceContainerHighest),
-        disabledUncheckedBorderColor = faded(scheme.outline),
+        disabledUncheckedBorderColor = Color.Transparent,
     )
 }
 

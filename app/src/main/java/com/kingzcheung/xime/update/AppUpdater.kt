@@ -37,7 +37,12 @@ sealed interface AppUpdateState {
     /** [latest] 是 GitHub 上最新的正式版；没有任何正式版时为 null。 */
     data class UpToDate(val latest: String?) : AppUpdateState
     data class Available(val release: AppRelease) : AppUpdateState
-    data class Downloading(val release: AppRelease, val downloaded: Long, val total: Long) : AppUpdateState
+    data class Downloading(
+        val release: AppRelease,
+        val downloaded: Long,
+        val total: Long,
+        val routeLabel: String = "",
+    ) : AppUpdateState
     data class ReadyToInstall(val release: AppRelease, val file: File) : AppUpdateState
     data class Failed(val message: String, val release: AppRelease?) : AppUpdateState
 }
@@ -105,9 +110,15 @@ object AppUpdater {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
+    private val metaClient = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
     private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
@@ -155,23 +166,61 @@ object AppUpdater {
     }
 
     /**
-     * 修改版仅检查本分支 GitHub Releases（不查询上游 CyIME 的魔搭发布目录，避免误提示上游版本）。
+     * 多线路自动检查更新：
+     * 国内优先走 GitHub 镜像代理与 CDN 加速清单，任一线路超时/限流自动秒切下一条，最后回退 GitHub 直连；
+     * 海外优先直连 GitHub，失败时同样自动回退镜像。
      */
-    private fun fetchLatest(@Suppress("UNUSED_PARAMETER") domestic: Boolean): AppRelease? {
-        return fetchFrom(fromModelScope = false)
+    private fun fetchLatest(domestic: Boolean): AppRelease? {
+        val sources = AppUpdateCatalog.metadataSources(domestic)
+        var firstError: Exception? = null
+        var best: AppRelease? = null
+        for ((label, url) in sources) {
+            try {
+                val found = fetchMetadataUrl(url)
+                if (found != null) {
+                    val enriched = AppUpdateCatalog.withMirror(found)
+                    if (best == null || AppUpdateCatalog.compareVersions(enriched.version, best.version) > 0) {
+                        best = enriched
+                    }
+                    // 来自实时 API（非静态清单）且已经解析成功，直接采用无需继续消耗流量
+                    val isStaticManifest = url.endsWith(AppUpdateCatalog.RELEASES_MANIFEST_PATH)
+                    if (!isStaticManifest || AppUpdateCatalog.isNewer(enriched.version, BuildConfig.VERSION_NAME)) {
+                        FileLogger.i(TAG, "检查更新成功（$label）：最新 v${enriched.version}")
+                        return best
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FileLogger.w(TAG, "更新线路 [$label] 不可用：${e.message}")
+                if (firstError == null) firstError = e
+            }
+        }
+        if (best != null) return best
+        throw firstError ?: IOException("所有更新线路均不可用")
     }
 
-    private fun fetchFrom(fromModelScope: Boolean): AppRelease? {
-        val builder = Request.Builder().header("User-Agent", "18IME/${BuildConfig.VERSION_NAME}")
-        if (fromModelScope) builder.url(AppUpdateCatalog.MODELSCOPE_RELEASES)
-        else builder.url(AppUpdateCatalog.RELEASES_API)
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-        client.newCall(builder.build()).execute().use { response ->
-            if (!fromModelScope && (response.code == 403 || response.code == 429)) throw IOException("rate-limited")
+    private fun fetchMetadataUrl(url: String): AppRelease? {
+        val isGitHubApi = "api.github.com" in url
+        val builder = Request.Builder()
+            .url(url)
+            .header("User-Agent", "18IME/${BuildConfig.VERSION_NAME}")
+        if (isGitHubApi) {
+            builder
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
+        }
+        metaClient.newCall(builder.build()).execute().use { response ->
+            if (isGitHubApi && (response.code == 403 || response.code == 429)) throw IOException("rate-limited")
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            return AppUpdateCatalog.latest(response.body.string(), BuildConfig.BUNDLED_MODELS, Build.SUPPORTED_ABIS.toList(),
-                current = BuildConfig.VERSION_NAME)
+            val body = response.body.string().trim()
+            if (!body.startsWith("[")) throw IOException("响应格式无效")
+            return AppUpdateCatalog.latest(
+                body,
+                BuildConfig.BUNDLED_MODELS,
+                Build.SUPPORTED_ABIS.toList(),
+                current = BuildConfig.VERSION_NAME,
+            )
         }
     }
 
@@ -201,7 +250,7 @@ object AppUpdater {
                     val needed = asset.sizeBytes - partial.length().coerceAtMost(asset.sizeBytes) + SPACE_MARGIN
                     if (dir.usableSpace in 0 until needed) throw IOException("ENOSPC")
                     if (asset.sizeBytes > 0 && partial.length() > asset.sizeBytes) partial.delete()
-                    fetchVerified(release, asset, partial)
+                    fetchVerified(app, release, asset, partial)
                     if (!partial.renameTo(target)) throw IOException("无法保存安装包")
                 }
                 verifyApk(app, target)?.let { problem ->
@@ -227,26 +276,30 @@ object AppUpdater {
     }
 
     /**
-     * 先用 [AppReleaseAsset.url]，下不动或校验不过再换备用线路。两边是同一个文件，换线路时接着已下的部分续传；
-     * 没有 sha256 时不换线路，免得拼进别处的内容。
+     * 按地区偏好依次尝试国内加速镜像与 GitHub 直连，任一线路超时或校验不过自动切换下一条并断点续传。
+     * 安装前还会经 [verifyApk] 严格核对包名、版本号与签名证书，确保镜像下载绝对安全。
      */
-    private suspend fun fetchVerified(release: AppRelease, asset: AppReleaseAsset, partial: File) {
-        val urls = listOf(asset.url) + if (asset.sha256.isNullOrBlank()) emptyList() else asset.mirrors
+    private suspend fun fetchVerified(context: Context, release: AppRelease, asset: AppReleaseAsset, partial: File) {
+        val domestic = DownloadMirrors.prefersDomestic(context)
+        val candidates = AppUpdateCatalog.apkDownloadCandidates(asset.url, asset.mirrors, domestic)
         var firstError: Exception? = null
-        for (url in urls) {
+        for ((routeLabel, url) in candidates) {
             try {
                 // 上次已下完但没校验完时不再请求（越界续传会得到 416）。
-                if (asset.sizeBytes <= 0 || partial.length() < asset.sizeBytes) fetchApk(release, asset, url, partial)
+                if (asset.sizeBytes <= 0 || partial.length() < asset.sizeBytes) {
+                    fetchApk(release, asset, url, routeLabel, partial)
+                }
                 if (asset.sizeBytes > 0 && partial.length() != asset.sizeBytes) throw IOException("不完整")
                 if (!digestMatches(partial, asset.sha256)) {
                     partial.delete()
                     throw IOException("校验失败")
                 }
+                FileLogger.i(TAG, "安装包下载完成（$routeLabel）")
                 return
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
-                FileLogger.w(TAG, "从 $url 下载失败：${e.message}")
+                FileLogger.w(TAG, "从 [$routeLabel] $url 下载失败：${e.message}")
                 if (firstError == null) firstError = e
                 if (partial.length() > asset.sizeBytes && asset.sizeBytes > 0) partial.delete()
             }
@@ -254,7 +307,13 @@ object AppUpdater {
         throw firstError ?: IOException("没有下载地址")
     }
 
-    private suspend fun fetchApk(release: AppRelease, asset: AppReleaseAsset, url: String, partial: File) {
+    private suspend fun fetchApk(
+        release: AppRelease,
+        asset: AppReleaseAsset,
+        url: String,
+        routeLabel: String,
+        partial: File,
+    ) {
         val offset = if (partial.isFile) partial.length() else 0L
         val builder = Request.Builder().url(url).header("User-Agent", "18IME/${BuildConfig.VERSION_NAME}")
         if (offset > 0) builder.header("Range", "bytes=$offset-")
@@ -264,7 +323,7 @@ object AppUpdater {
             val append = offset > 0 && response.code == 206
             var downloaded = if (append) offset else 0L
             val total = asset.sizeBytes.takeIf { it > 0 } ?: (response.body.contentLength().takeIf { it > 0 }?.plus(downloaded) ?: -1L)
-            _state.value = AppUpdateState.Downloading(release, downloaded, total)
+            _state.value = AppUpdateState.Downloading(release, downloaded, total, routeLabel)
             var lastReport = 0L
             response.body.byteStream().use { input ->
                 FileOutputStream(partial, append).use { output ->
@@ -278,7 +337,7 @@ object AppUpdater {
                         val now = System.currentTimeMillis()
                         if (now - lastReport >= 200) {
                             lastReport = now
-                            _state.value = AppUpdateState.Downloading(release, downloaded, total)
+                            _state.value = AppUpdateState.Downloading(release, downloaded, total, routeLabel)
                         }
                     }
                 }
@@ -355,7 +414,7 @@ object AppUpdater {
         return when {
             chain.any { it is java.net.UnknownHostException || it is java.net.ConnectException ||
                 it is java.net.SocketTimeoutException || it is javax.net.ssl.SSLException } ->
-                "连不上 GitHub，请检查网络后重试，或点上面的「查看最新版本」在浏览器里下载"
+                "连不上更新服务器（已自动尝试多个国内镜像与 GitHub 直连），请检查网络或切换「更新线路」后重试"
             "rate-limited" in text -> "GitHub 暂时限制了查询次数，过一会儿再试"
             "ENOSPC" in text || "No space left" in text -> "存储空间不够，清理一些空间后重试"
             "校验失败" in text || "不完整" in text -> "下载的安装包不完整，请重试"

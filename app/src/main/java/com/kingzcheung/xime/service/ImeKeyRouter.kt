@@ -3643,12 +3643,17 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // 「退格不删建议条」打开时条不算挡退格的候选（#929）；关着（默认）时和以前一样，退格先收起条。
         val keepBar = com.kingzcheung.xime.clipboard.clipboardBarKeepsOnDelete(service)
         val strip = if (keepBar) clipboardStripOnly(candState) else CandidateState()
-        val ios18Theme = service.uiState.value.themeId == com.kingzcheung.xime.ui.theme.Ios18Theme.ID
+        val ios18Theme = com.kingzcheung.xime.ui.theme.Ios18Theme.isIos18Family(service.uiState.value.themeId)
         val skipAssociation = SettingsPreferences.isDeleteSkipsAssociation(service) || ios18Theme
         val clipboardBlocksDelete = candState.isShowingRecentClipboard && !keepBar && !ios18Theme
+        val engineComposing = service.rimeEngine.compositionActiveForDeletion()
+        // 长按连删时，引擎刚把最后一个拼音字母删空（engineComposing == false）但主线程 UI 候选栏还没刷新完时，
+        // 直接以引擎为准切入 DOCUMENT 删除正文，避免多消耗一拍无意义退格或顿挫。
+        val uiComposing = if (hold != null && engineComposing == false) false
+            else (candState.isComposing || candState.inputText.isNotEmpty() || candState.preeditText.isNotEmpty())
         val target = deletionTarget(
-            engineComposing = service.rimeEngine.compositionActiveForDeletion(),
-            uiComposing = candState.isComposing || candState.inputText.isNotEmpty() || candState.preeditText.isNotEmpty(),
+            engineComposing = engineComposing,
+            uiComposing = uiComposing,
             partialSegments = service.t9PartialSegments.isNotEmpty(),
             pendingEnglish = candState.pendingEnglishText.isNotEmpty(),
             // 删字后放回的那一组、打数字给的短语不挡退格：接着删照常删字（见 DeletionRecovery、DigitPhrases）。

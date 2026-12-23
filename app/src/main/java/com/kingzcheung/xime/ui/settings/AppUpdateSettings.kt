@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.twotone.NewReleases
+import androidx.compose.material.icons.twotone.Public
 import androidx.compose.material.icons.twotone.SystemUpdate
 import androidx.compose.material.icons.twotone.Update
 import androidx.compose.material3.AlertDialog
@@ -20,8 +25,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import com.kingzcheung.xime.ui.i18n.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.kingzcheung.xime.model.DownloadMirrors
+import com.kingzcheung.xime.model.DownloadRegion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -59,8 +71,8 @@ internal fun pendingUpdate(state: AppUpdateState): AppRelease? = when (state) {
 private fun updateSubtitle(state: AppUpdateState): String {
     val current = BuildConfig.VERSION_NAME
     return when (state) {
-        AppUpdateState.Idle -> "当前版本 18输入法 $current，点击检查 GitHub 新版本"
-        AppUpdateState.Checking -> "正在检查…"
+        AppUpdateState.Idle -> "当前版本 18输入法 $current，支持国内镜像加速检查与下载"
+        AppUpdateState.Checking -> "正在通过镜像与 GitHub 检查…"
         is AppUpdateState.UpToDate -> when (state.latest) {
             null -> "暂无正式版"
             else -> "已是最新版本。当前版本 $current，最新正式版 ${state.latest}"
@@ -70,7 +82,8 @@ private fun updateSubtitle(state: AppUpdateState): String {
         } ?: "${state.release.version} 暂无适用于此设备的安装包，点击查看发布页"
         is AppUpdateState.Downloading -> {
             val total = if (state.total > 0) " / ${formatModelMegabytes(state.total)}" else ""
-            "正在下载 ${state.release.version}${state.release.asset?.let { " " + editionName(it) }.orEmpty()}：${formatModelMegabytes(state.downloaded)}$total，点击暂停"
+            val route = if (state.routeLabel.isNotBlank()) "${state.routeLabel} · " else ""
+            "${route}下载 ${state.release.version}：${formatModelMegabytes(state.downloaded)}$total，点击暂停"
         }
         is AppUpdateState.ReadyToInstall -> "${state.release.version}${state.release.asset?.let { " " + editionName(it) }.orEmpty()} 已下载，点击安装"
         is AppUpdateState.Failed -> "${state.message}，点击重试"
@@ -95,7 +108,10 @@ internal fun AppUpdateSection() {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val state by AppUpdater.state.collectAsState()
+    val palette = rememberLiquidAppPalette()
     var autoCheck by remember { mutableStateOf(AppUpdater.isAutoCheckEnabled(context)) }
+    var downloadRegion by remember { mutableStateOf(DownloadMirrors.region(context)) }
+    var pickingRegion by remember { mutableStateOf(false) }
     val prompt = rememberAppUpdatePrompt()
     // 点「检查更新」查到新版本时直接弹出更新内容；自动检查查到的不弹，只在首页和这一行提示。
     var checkingByHand by remember { mutableStateOf(false) }
@@ -161,6 +177,84 @@ internal fun AppUpdateSection() {
             onCheckedChange = { enabled ->
                 autoCheck = enabled
                 AppUpdater.setAutoCheckEnabled(context, enabled)
+            },
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 56.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
+        SettingsItem(
+            icon = Icons.TwoTone.Public,
+            title = "更新线路（国内镜像加速）",
+            subtitle = when (downloadRegion) {
+                DownloadRegion.AUTO -> "自动判断网络，国内自动走多节点加速镜像，失败自动切换"
+                DownloadRegion.CHINA -> "优先走国内多节点 GitHub 镜像加速，无需代理"
+                DownloadRegion.GLOBAL -> "优先直连 GitHub 官方，失败时回退镜像"
+            },
+            status = when (downloadRegion) {
+                DownloadRegion.AUTO -> if (DownloadMirrors.prefersDomestic(context)) "自动 · 国内镜像" else "自动 · 直连"
+                DownloadRegion.CHINA -> "国内镜像"
+                DownloadRegion.GLOBAL -> "GitHub 直连"
+            },
+            onClick = { pickingRegion = true },
+        )
+    }
+
+    if (pickingRegion) {
+        AlertDialog(
+            onDismissRequest = { pickingRegion = false },
+            containerColor = if (palette.dark) Color(0xFF1C2029) else Color(0xFFF6F8FC),
+            title = {
+                Text(
+                    text = "选择更新与下载线路",
+                    color = palette.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf(
+                        Triple(DownloadRegion.AUTO, "自动（推荐）", "中国大陆自动优先使用多节点镜像加速"),
+                        Triple(DownloadRegion.CHINA, "中国大陆镜像优先", "依次尝试 4 个国内高速镜像 + CDN 清单"),
+                        Triple(DownloadRegion.GLOBAL, "海外 / GitHub 直连优先", "优先访问 GitHub 官方源，失败自动切镜像"),
+                    ).forEach { (region, title, desc) ->
+                        val choose = {
+                            downloadRegion = region
+                            DownloadMirrors.setRegion(context, region)
+                            pickingRegion = false
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = choose)
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = downloadRegion == region, onClick = choose)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = title,
+                                    color = palette.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (downloadRegion == region) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                                Text(
+                                    text = desc,
+                                    color = palette.textSecondary,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickingRegion = false }) {
+                    Text("关闭", color = palette.accent)
+                }
             },
         )
     }

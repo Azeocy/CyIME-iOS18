@@ -29,7 +29,7 @@ internal object PortablePreferences {
         "PreeditTones" to Flag(SettingsPreferences.KEY_PREEDIT_TONES, false),
         "CorrectedSpelling" to Flag(SettingsPreferences.KEY_PREEDIT_LINE_CORRECTED, true),
         "WideCandidateSpacing" to Flag(SettingsPreferences.KEY_WIDE_CANDIDATE_SPACING, false),
-        "LearnedMarks" to Flag(SettingsPreferences.KEY_SHOW_LEARNED_MARK, true),
+        "LearnedMarks" to Flag(SettingsPreferences.KEY_SHOW_LEARNED_MARK, false),
         "SwipeUpHints" to Flag(SettingsPreferences.KEY_SWIPE_UP_HINTS_ENABLED, true),
         "SwipeDownHints" to Flag(SettingsPreferences.KEY_SWIPE_DOWN_HINTS_ENABLED, true),
         "KeyPopup" to Flag(SettingsPreferences.KEY_SHOW_PRESS_BUBBLE, true),

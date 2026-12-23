@@ -3,7 +3,9 @@ package com.kingzcheung.xime.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.twotone.SwapHoriz
 import androidx.compose.material.icons.twotone.OpenWith
 import androidx.compose.material.icons.twotone.SpaceBar
@@ -224,8 +226,8 @@ internal fun LayoutInputSettingsContent(category: LayoutInputCategory, onBack: (
                 SettingsSection(title = "贡献", content = { GlidePracticeItem { onNavigate(SettingsRoutes.GlideContribute) } })
                 }
             }
-            SettingsJumpText("光标与删除见「按键与手势」；字号见「主题与外观 › 按键字号」；纠错、模糊音见「语言与方案 › 中文输入」。",
-                jumps = listOf("按键与手势", "主题与外观 › 按键字号", "语言与方案 › 中文输入"),
+            SettingsJumpText("字号见「主题与外观 › 按键字号」；模糊音默认全开，可在「模糊音」微调。",
+                jumps = listOf("主题与外观 › 按键字号", "模糊音"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -424,7 +426,25 @@ internal data class TypoCorrectionSupport(val fullPinyin: Boolean, val doublePin
     }
 }
 
-/** 模糊音：每组一行开关，默认全关；改了在后台写方案补丁，输入法重新部署后生效（见 [SpellingPatches]）。放在「语言与方案」。 */
+/** 独立模糊音设置页：默认除「九键按数字也模糊」外全部 11 组开启，按需微调。 */
+@Composable
+fun FuzzyPinyinSettingsContent(onBack: () -> Unit) {
+    LiquidSettingsScaffold(title = "模糊音", onBack = onBack) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            FuzzyPinyinSection()
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+/** 模糊音：默认除「九键按数字也模糊」外全开；改了在后台写方案补丁，输入法重新部署后生效（见 [SpellingPatches]）。 */
 @Composable
 internal fun FuzzyPinyinSection() {
     val context = LocalContext.current

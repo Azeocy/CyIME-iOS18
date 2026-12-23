@@ -94,55 +94,39 @@ fun LogViewerScreen(
         }
     }
     
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+    LiquidSettingsScaffold(
+        title = "日志查看器",
+        onBack = onBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = { Text("日志查看器") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                },
-                actions = {
-                    val targetFile = uiState.selectedLogFile
-                        ?: uiState.logFiles.firstOrNull()
-                    if (targetFile != null) {
-                        IconButton(onClick = { viewModel.shareLogFile(targetFile) }) {
-                            Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = "分享日志"
-                            )
-                        }
-                        TextButton(onClick = { viewModel.saveToDownloads(targetFile) }) {
-                            Text("保存")
-                        }
-                    }
-                    IconButton(onClick = { viewModel.loadLogFiles() }) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "刷新"
-                        )
-                    }
-                    if (uiState.logFiles.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.clearAllLogs() }) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "清空所有日志"
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                ),
-            )
-        }
+        actions = {
+            val targetFile = uiState.selectedLogFile
+                ?: uiState.logFiles.firstOrNull()
+            if (targetFile != null) {
+                IconButton(onClick = { viewModel.shareLogFile(targetFile) }) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "分享日志"
+                    )
+                }
+                TextButton(onClick = { viewModel.saveToDownloads(targetFile) }) {
+                    Text("保存")
+                }
+            }
+            IconButton(onClick = { viewModel.loadLogFiles() }) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = "刷新"
+                )
+            }
+            if (uiState.logFiles.isNotEmpty()) {
+                IconButton(onClick = { viewModel.clearAllLogs() }) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "清空所有日志"
+                    )
+                }
+            }
+        },
     ) { padding ->
         if (uiState.isLoading) {
             Box(

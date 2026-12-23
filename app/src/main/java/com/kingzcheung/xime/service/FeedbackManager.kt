@@ -88,16 +88,46 @@ class FeedbackManager(private val context: Context) {
         /** 设置页「按键音色」写入的偏好键。 */
         const val KEY_SOUND_STYLE = "key_sound_style"
         const val SOUND_STYLE_IOS18 = "ios18"
+        const val SOUND_STYLE_MAHJONG = "mahjong"
+        const val SOUND_STYLE_WATERDROP = "waterdrop"
+        const val SOUND_STYLE_TYPEWRITER = "typewriter"
+        const val SOUND_STYLE_WOODBLOCK = "woodblock"
+        const val SOUND_STYLE_CLICKY_BLUE = "clicky_blue"
+        const val SOUND_STYLE_DEFAULT = "default"
+
+        data class SoundStyleMeta(
+            val id: String,
+            val title: String,
+            val subtitle: String,
+            val glyph: String,
+        )
+
+        val ALL_SOUND_STYLES: List<SoundStyleMeta> = listOf(
+            SoundStyleMeta(SOUND_STYLE_IOS18, "iOS 18 原生", "清脆轻击 · 默认", "◉"),
+            SoundStyleMeta(SOUND_STYLE_WATERDROP, "水滴气泡", "空灵水珠轻落", "◌"),
+            SoundStyleMeta(SOUND_STYLE_TYPEWRITER, "复古打字机", "金属击锤 + 铃铛", "⌨"),
+            SoundStyleMeta(SOUND_STYLE_WOODBLOCK, "木鱼禅音", "温润木质解压", "◎"),
+            SoundStyleMeta(SOUND_STYLE_CLICKY_BLUE, "青轴机械", "双段清脆咔嗒", "❖"),
+            SoundStyleMeta(SOUND_STYLE_MAHJONG, "Rain75 紫薇轴", "机械线性麻将音", "▣"),
+            SoundStyleMeta(SOUND_STYLE_DEFAULT, "经典音色", "原版柔和按键音", "♪"),
+        )
+
+        fun soundStyleTitle(styleId: String): String =
+            ALL_SOUND_STYLES.firstOrNull { it.id == styleId }?.title ?: "iOS 18 原生"
 
         /**
-         * 按键音色：ios18（默认 · iOS 18 原生风格）、mahjong（Rain75 紫薇轴）、default（经典音色）。
-         * 18输入法软键盘未选音色时默认使用 iOS 18 原生风格；外接实体键盘默认使用 Rain75 线性轴。
+         * 18输入法按键音色解析：默认 iOS 18 原生风格；支持水滴气泡、复古打字机、木鱼禅音、青轴机械、
+         * Rain75 紫薇轴与经典音色共 7 套风格。
          */
         fun resolveKeySoundStyle(stored: String?, hardware: Boolean): String = when {
-            hardware -> "mahjong"
+            hardware -> SOUND_STYLE_MAHJONG
             stored == null || stored == SOUND_STYLE_IOS18 -> SOUND_STYLE_IOS18
-            stored == "mahjong" -> "mahjong"
-            else -> "default"
+            stored == SOUND_STYLE_MAHJONG -> SOUND_STYLE_MAHJONG
+            stored == SOUND_STYLE_WATERDROP -> SOUND_STYLE_WATERDROP
+            stored == SOUND_STYLE_TYPEWRITER -> SOUND_STYLE_TYPEWRITER
+            stored == SOUND_STYLE_WOODBLOCK -> SOUND_STYLE_WOODBLOCK
+            stored == SOUND_STYLE_CLICKY_BLUE -> SOUND_STYLE_CLICKY_BLUE
+            else -> SOUND_STYLE_DEFAULT
         }
 
         /** 不支持点击触感的普通马达上，按键震动时长：短于约 30 ms 时转子马达基本震不起来。 */
@@ -307,10 +337,27 @@ class FeedbackManager(private val context: Context) {
             soundIds["$SOUND_STYLE_IOS18:space"] = pool.load(context, R.raw.kb_ios18_space, 1)
             soundIds["$SOUND_STYLE_IOS18:enter"] = pool.load(context, R.raw.kb_ios18_enter, 1)
             // Rain75 音色预加载（每个仅十几 KB），切换和实体键盘首键都不用等解码。
-            soundIds["mahjong:standard"] = pool.load(context, R.raw.kb_rec_normal, 1)
-            soundIds["mahjong:delete"] = pool.load(context, R.raw.kb_rec_backspace, 1)
-            soundIds["mahjong:space"] = pool.load(context, R.raw.kb_rec_space, 1)
-            soundIds["mahjong:enter"] = pool.load(context, R.raw.kb_rec_enter, 1)
+            soundIds["$SOUND_STYLE_MAHJONG:standard"] = pool.load(context, R.raw.kb_rec_normal, 1)
+            soundIds["$SOUND_STYLE_MAHJONG:delete"] = pool.load(context, R.raw.kb_rec_backspace, 1)
+            soundIds["$SOUND_STYLE_MAHJONG:space"] = pool.load(context, R.raw.kb_rec_space, 1)
+            soundIds["$SOUND_STYLE_MAHJONG:enter"] = pool.load(context, R.raw.kb_rec_enter, 1)
+            // 4 套风格音色预加载（水滴气泡 / 复古打字机 / 木鱼禅音 / 青轴机械，单文件仅 2~8 KB，零延迟切换）。
+            soundIds["$SOUND_STYLE_WATERDROP:standard"] = pool.load(context, R.raw.kb_waterdrop_standard, 1)
+            soundIds["$SOUND_STYLE_WATERDROP:delete"] = pool.load(context, R.raw.kb_waterdrop_delete, 1)
+            soundIds["$SOUND_STYLE_WATERDROP:space"] = pool.load(context, R.raw.kb_waterdrop_space, 1)
+            soundIds["$SOUND_STYLE_WATERDROP:enter"] = pool.load(context, R.raw.kb_waterdrop_enter, 1)
+            soundIds["$SOUND_STYLE_TYPEWRITER:standard"] = pool.load(context, R.raw.kb_typewriter_standard, 1)
+            soundIds["$SOUND_STYLE_TYPEWRITER:delete"] = pool.load(context, R.raw.kb_typewriter_delete, 1)
+            soundIds["$SOUND_STYLE_TYPEWRITER:space"] = pool.load(context, R.raw.kb_typewriter_space, 1)
+            soundIds["$SOUND_STYLE_TYPEWRITER:enter"] = pool.load(context, R.raw.kb_typewriter_enter, 1)
+            soundIds["$SOUND_STYLE_WOODBLOCK:standard"] = pool.load(context, R.raw.kb_woodblock_standard, 1)
+            soundIds["$SOUND_STYLE_WOODBLOCK:delete"] = pool.load(context, R.raw.kb_woodblock_delete, 1)
+            soundIds["$SOUND_STYLE_WOODBLOCK:space"] = pool.load(context, R.raw.kb_woodblock_space, 1)
+            soundIds["$SOUND_STYLE_WOODBLOCK:enter"] = pool.load(context, R.raw.kb_woodblock_enter, 1)
+            soundIds["$SOUND_STYLE_CLICKY_BLUE:standard"] = pool.load(context, R.raw.kb_clicky_blue_standard, 1)
+            soundIds["$SOUND_STYLE_CLICKY_BLUE:delete"] = pool.load(context, R.raw.kb_clicky_blue_delete, 1)
+            soundIds["$SOUND_STYLE_CLICKY_BLUE:space"] = pool.load(context, R.raw.kb_clicky_blue_space, 1)
+            soundIds["$SOUND_STYLE_CLICKY_BLUE:enter"] = pool.load(context, R.raw.kb_clicky_blue_enter, 1)
             soundIds["voice_start"] = pool.load(context, R.raw.kb_voice_start, 1)
             soundIds["voice_end"] = pool.load(context, R.raw.kb_voice_end, 1)
             soundIds["handwriting_erase"] = pool.load(context, R.raw.kb_handwriting_erase, 1)

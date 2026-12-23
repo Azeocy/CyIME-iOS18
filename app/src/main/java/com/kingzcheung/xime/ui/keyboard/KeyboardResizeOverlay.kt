@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -316,8 +317,10 @@ internal fun KeyboardResizeOverlay(
         val edgeExclusionHalfPx = minOf(frame.height, RESIZE_EDGE_GESTURE_EXCLUSION_DP * density.density) / 2f
         // 两半外侧边（12-07 群友：外侧留白去不掉）：可以对称往里拖、拖回贴边；没留白、不分体时就是框的左右边。
         val splitOuterEdges = splitOuterEdgesPx(splitActive, previewState, frame, density.density, floatingMode)
-        androidx.compose.runtime.DisposableEffect(hostView, frame, overlayOrigin, splitActive, editingOpacity, splitOuterEdges) {
-            if (AndroidPlatform.gestureExclusion) {
+        // 拖动/缩放期间禁止每帧调用 systemGestureExclusionRects Binder IPC，松手停稳后统一更新一次，退出调节时清除。
+        val activeDragOrJoin = dragRect != null || join != null
+        androidx.compose.runtime.LaunchedEffect(hostView, overlayOrigin, splitActive, editingOpacity, activeDragOrJoin) {
+            if (AndroidPlatform.gestureExclusion && !activeDragOrJoin) {
                 val viewInWindow = IntArray(2).also { hostView.getLocationInWindow(it) }
                 val dx = overlayOrigin.x - viewInWindow[0]
                 val dy = overlayOrigin.y - viewInWindow[1]
@@ -329,9 +332,12 @@ internal fun KeyboardResizeOverlay(
                             (frame.centerY + edgeExclusionHalfPx + dy).roundToInt())
                     }
             }
+        }
+        androidx.compose.runtime.DisposableEffect(hostView) {
             onDispose {
-                if (AndroidPlatform.gestureExclusion)
+                if (AndroidPlatform.gestureExclusion) {
                     hostView.systemGestureExclusionRects = emptyList()
+                }
             }
         }
         val bottomHandleY = if (floatingMode) frame.bottom
@@ -1270,6 +1276,23 @@ internal fun KeyboardResizeOverlay(
                     .floatingFooterHold(false, { holdPhase = it }) {
                         confirmResize()
                         com.kingzcheung.xime.settings.SettingsPreferences.setFloatingGeometryLocked(hostView.context, true)
+                    }
+                    // 调节界面里同样支持双击底部导航条快速切回全宽模式
+                    .pointerInput(floatingMode) {
+                        var lastTapAtMs = 0L
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            if (waitForUpOrCancellation() != null) {
+                                val now = android.os.SystemClock.uptimeMillis()
+                                if (isFloatingBarDoubleTap(lastTapAtMs, now)) {
+                                    lastTapAtMs = 0L
+                                    hostView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                                    switchFloating(false)
+                                } else {
+                                    lastTapAtMs = now
+                                }
+                            }
+                        }
                     }
                     .then(floatingMoveGesture),
             )

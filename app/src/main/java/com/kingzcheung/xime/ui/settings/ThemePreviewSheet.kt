@@ -452,7 +452,7 @@ private fun CandidateBarPreview(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PreviewCandidate(
-                text = "CyIME",
+                text = "18输入法",
                 isSelected = true,
                 accent = accent,
                 textColor = textColor,
@@ -461,7 +461,7 @@ private fun CandidateBarPreview(
             )
             Spacer(modifier = Modifier.width(4.dp))
             PreviewCandidate(
-                text = "输入法",
+                text = "好丝滑",
                 isSelected = false,
                 accent = accent,
                 textColor = textColor,

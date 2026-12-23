@@ -4,6 +4,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -13,7 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -99,13 +102,20 @@ fun QuickSendFormArea(
         Popup(popupPositionProvider = position,
             properties = PopupProperties(focusable = false, dismissOnBackPress = false,
                 dismissOnClickOutside = false, clippingEnabled = false)) {
-            Column(Modifier.width(width).clip(RoundedCornerShape(16.dp))
+            val darkPopup = popupBackground.luminance() < 0.5f
+            val popupShape = RoundedCornerShape(22.dp)
+            val popupRim = Brush.linearGradient(
+                if (darkPopup) listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f))
+                else listOf(Color.White, Color(0x2894A3B8)),
+            )
+            Column(Modifier.width(width).clip(popupShape)
                 // Gradient/image themes paint the theme backdrop like the keyboard panels; a solid
                 // theme keeps its colour. Never glass: the editor floats over the app without a
                 // blur window, so it stays opaque and readable.
                 .keyboardPanelBackground(popupBackground, com.kingzcheung.xime.settings.FrostedGlassConfig(enabled = false))
+                .border(0.85.dp, popupRim, popupShape)
                 .testTag("clipboard-text-editor")
-                .padding(12.dp)) {
+                .padding(14.dp)) {
                 if (title != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, color = popupText.copy(alpha = .75f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                     IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {

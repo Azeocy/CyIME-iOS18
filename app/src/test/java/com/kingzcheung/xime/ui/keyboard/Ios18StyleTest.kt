@@ -356,4 +356,202 @@ class Ios18StyleTest {
             lines.none { "\trime_japanese/" in it || "\trime_letters/" in it },
         )
     }
+
+    @Test
+    fun weChatPlaygroundEngineRepliesPersistsAndGroupsTimestamps() {
+        val welcomeAssistant = com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.welcomeMessages(
+            com.kingzcheung.xime.ui.settings.ChatPlaygroundMode.ASSISTANT,
+            1_000_000L,
+        )
+        assertEquals(1, welcomeAssistant.size)
+        assertFalse(welcomeAssistant.first().fromMe)
+
+        assertTrue(com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.shouldShowTimestamp(null, 1_000L))
+        assertFalse(com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.shouldShowTimestamp(1_000L, 60_000L))
+        assertTrue(com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.shouldShowTimestamp(1_000L, 1_000L + 180_000L))
+
+        val cpm = com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.computeCharsPerMinute(10, 6_000L)
+        assertEquals(100, cpm)
+        assertEquals(null, com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.computeCharsPerMinute(1, 1_000L))
+
+        val reply = com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.generateLocalReply("手感好丝滑呀", cpm, 0)
+        assertTrue(reply.contains("100 字/分"))
+        assertTrue(
+            com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.generateLocalReply("九键很好用", null, 1)
+                .contains("九键"),
+        )
+
+        val original = listOf(
+            com.kingzcheung.xime.ui.settings.ChatPlaygroundMessage(1L, "第一行\n第二行\t带\\反斜杠", true, 10_000L),
+            com.kingzcheung.xime.ui.settings.ChatPlaygroundMessage(2L, "收到 😄", false, 12_000L),
+        )
+        val encoded = com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.serializeMessages(original)
+        val decoded = com.kingzcheung.xime.ui.settings.ChatPlaygroundEngine.deserializeMessages(encoded)
+        assertEquals(original, decoded)
+        assertEquals("0.0.8", com.kingzcheung.xime.update.AppUpdateCatalog.versionOfApk("18IME-0.0.8-arm64-v8a.apk"))
+    }
+
+    @Test
+    fun v008FixesSmallWindowContinuousDeleteFastTypingAndFuzzyDefaults() {
+        // 1) 横屏 / 游戏专属小窗悬浮：竖屏永不误浮起，横屏立即切换紧凑悬浮并智能避让小窗
+        val portraitNarrow = com.kingzcheung.xime.service.FreeformSmallWindow.detect(
+            editorBounds = com.kingzcheung.xime.service.HardwareCursorAnchor(90f, 320f, 760f, 410f),
+            cursorAnchor = null,
+            matrixScaleX = 0.72f,
+            matrixScaleY = 0.72f,
+            hostWidthPx = 1080,
+            hostHeightPx = 2400,
+            density = 3f,
+            isLandscape = false,
+        )
+        assertFalse("Portrait must never auto-float", portraitNarrow.isFreeform)
+        assertTrue(com.kingzcheung.xime.service.FreeformSmallWindow.shouldExitAutoFloating(isLandscape = false))
+        assertFalse(com.kingzcheung.xime.service.FreeformSmallWindow.shouldExitAutoFloating(isLandscape = true))
+
+        val leftSmallWin = com.kingzcheung.xime.service.FreeformSmallWindow.detect(
+            editorBounds = com.kingzcheung.xime.service.HardwareCursorAnchor(90f, 320f, 760f, 410f),
+            cursorAnchor = null,
+            matrixScaleX = 0.72f,
+            matrixScaleY = 0.72f,
+            hostWidthPx = 2400,
+            hostHeightPx = 1080,
+            density = 3f,
+            isLandscape = true,
+        )
+        assertTrue(leftSmallWin.isFreeform)
+        assertTrue("Left small window should dock floating keyboard on right", leftSmallWin.preferredOffsetXDp > 0)
+
+        val landscapeGameNoBounds = com.kingzcheung.xime.service.FreeformSmallWindow.detect(
+            editorBounds = null,
+            cursorAnchor = null,
+            matrixScaleX = 1f,
+            matrixScaleY = 1f,
+            hostWidthPx = 2400,
+            hostHeightPx = 1080,
+            density = 3f,
+            isLandscape = true,
+        )
+        assertTrue("Landscape game should auto-float on frame 1", landscapeGameNoBounds.isFreeform)
+        assertEquals(0, landscapeGameNoBounds.preferredOffsetXDp)
+
+        // 2) 长按删除键：删完拼音后继续无缝删除正文，不在拼音边界硬停
+        val hold = com.kingzcheung.xime.keyboard.RepeatInput()
+        repeat(4) { assertTrue(hold.allowsDeletion(imeContent = true)) }
+        repeat(3) { assertTrue(hold.allowsDeletion(imeContent = false)) }
+        assertTrue(hold.isActive)
+
+        // 3) 美团商家快打防误判：宿主滞后回执不误断组合；重启丢 extracted 或剥分隔符仍可恢复
+        assertFalse(
+            com.kingzcheung.xime.service.inlineCaretTrulyLeftComposition(
+                selStart = 10, selEnd = 10,
+                candidatesStart = 4, candidatesEnd = 7,
+                trackedStart = 4, trackedTextLength = 6,
+                keysQueued = false, msSinceLastWrite = 40L,
+            ),
+        )
+        assertTrue(
+            com.kingzcheung.xime.service.inlineCaretTrulyLeftComposition(
+                selStart = 0, selEnd = 0,
+                candidatesStart = 4, candidatesEnd = 10,
+                trackedStart = 4, trackedTextLength = 6,
+                keysQueued = false, msSinceLastWrite = 500L,
+            ),
+        )
+        val recoveredNullExtracted = com.kingzcheung.xime.service.locateResumableComposition(
+            text = "wo'de", selStart = 7, selEnd = 7,
+            before = "你好wo'de", after = "", start = 2, extracted = { null },
+        )
+        assertEquals(com.kingzcheung.xime.service.DetachedComposition(2, 7), recoveredNullExtracted)
+        val recoveredStripped = com.kingzcheung.xime.service.locateResumableComposition(
+            text = "wo'de", selStart = 6, selEnd = 6,
+            before = "你好wode", after = "", start = 2, extracted = { null },
+        )
+        assertEquals(com.kingzcheung.xime.service.DetachedComposition(2, 6), recoveredStripped)
+
+        // 4) v4 默认值：注释默认隐藏、学习标记默认关、小窗悬浮默认开、模糊音除九键按数字外全开
+        val context = RuntimeEnvironment.getApplication()
+        SettingsPreferences.applyIos18ForkDefaults(context)
+        assertEquals(
+            com.kingzcheung.xime.settings.CandidateCommentMode.HIDE,
+            SettingsPreferences.candidateCommentMode(context),
+        )
+        assertFalse(SettingsPreferences.showLearnedMark(context))
+        assertTrue(SettingsPreferences.isAutoFloatingSmallWindowEnabled(context))
+        assertEquals(
+            com.kingzcheung.xime.settings.SpellingPatches.Fuzzy.entries.toSet(),
+            com.kingzcheung.xime.settings.SpellingPatches.fuzzy(context),
+        )
+        assertFalse(com.kingzcheung.xime.settings.SpellingPatches.fuzzyT9Digits(context))
+    }
+
+    @Test
+    fun v009SignatureThemesAndSevenSoundPacksAreRegistered() {
+        val signatures = Ios18Theme.allSignatureThemes()
+        assertEquals(6, signatures.size)
+        val ids = signatures.map { it.id }
+        assertEquals(
+            listOf(
+                Ios18Theme.ID,
+                Ios18Theme.ID_GLACIER,
+                Ios18Theme.ID_SAKURA,
+                Ios18Theme.ID_MATCHA,
+                Ios18Theme.ID_OBSIDIAN_GOLD,
+                Ios18Theme.ID_CYBER_NEON,
+            ),
+            ids,
+        )
+        for (scheme in signatures) {
+            assertEquals(scheme.id, KeyboardThemes.getThemeById(scheme.id).id)
+            assertTrue(Ios18Theme.isIos18Family(scheme.id))
+        }
+        assertTrue(Ios18Theme.isIos18Family("olivcelso_desert"))
+
+        assertEquals(7, com.kingzcheung.xime.service.FeedbackManager.ALL_SOUND_STYLES.size)
+        for ((id, title, _) in com.kingzcheung.xime.service.FeedbackManager.ALL_SOUND_STYLES) {
+            assertEquals(id, com.kingzcheung.xime.service.FeedbackManager.resolveKeySoundStyle(id, hardware = false))
+            assertTrue(com.kingzcheung.xime.service.FeedbackManager.soundStyleTitle(id).isNotBlank())
+            assertTrue(title.isNotBlank())
+        }
+        assertEquals("0.0.9", com.kingzcheung.xime.update.AppUpdateCatalog.versionOfApk("18IME-0.0.9-arm64-v8a.apk"))
+    }
+
+    @Test
+    fun v010DoubleTapFloatingVoiceMenuOcrAndChinaMirrorUpdates() {
+        // 1) 小窗底部导航条双击时间窗口
+        assertFalse(isFloatingBarDoubleTap(0L, 100L))
+        assertTrue(isFloatingBarDoubleTap(1000L, 1180L))
+        assertTrue(isFloatingBarDoubleTap(1000L, 1000L + FLOATING_BAR_DOUBLE_TAP_MS))
+        assertFalse(isFloatingBarDoubleTap(1000L, 1000L + FLOATING_BAR_DOUBLE_TAP_MS + 1L))
+
+        // 2) 长按语音键菜单仅保留：键盘调节、拍照识别、简繁体（去掉全角及其他冗余项）
+        assertEquals(
+            listOf("float", "ocr", "traditional"),
+            IOS18_VOICE_MENU_BUTTON_IDS,
+        )
+
+        // 3) 拍照识别错误文案脱敏：不泄露上游链接或仓库名
+        val sanitized = com.kingzcheung.xime.ocr.sanitizeOcrDownloadError(
+            "Failed to connect to https://github.com/Cyletix/CyIME/releases/download/models/ocr.tar.bz2",
+        )
+        assertFalse(sanitized.contains("CyIME", ignoreCase = true))
+        assertFalse(sanitized.contains("Cyletix", ignoreCase = true))
+        assertFalse(sanitized.contains("http", ignoreCase = true))
+
+        // 4) 国内镜像检查更新与加速下载线路排序
+        val cnMeta = com.kingzcheung.xime.update.AppUpdateCatalog.metadataSources(domestic = true)
+        assertTrue(cnMeta.size >= 6)
+        assertTrue(cnMeta.first().second.startsWith("https://gh-proxy.com/"))
+        assertEquals(com.kingzcheung.xime.update.AppUpdateCatalog.RELEASES_API, cnMeta.last().second)
+
+        val globalMeta = com.kingzcheung.xime.update.AppUpdateCatalog.metadataSources(domestic = false)
+        assertEquals(com.kingzcheung.xime.update.AppUpdateCatalog.RELEASES_API, globalMeta.first().second)
+
+        val rawApk = "https://github.com/Azeocy/CyIME-iOS18/releases/download/v0.0.10/18IME-0.0.10-arm64-v8a.apk"
+        val cnDownloads = com.kingzcheung.xime.update.AppUpdateCatalog.apkDownloadCandidates(rawApk, domestic = true)
+        assertTrue(cnDownloads.first().second.startsWith("https://gh-proxy.com/"))
+        assertTrue(cnDownloads.any { it.second == rawApk })
+        val globalDownloads = com.kingzcheung.xime.update.AppUpdateCatalog.apkDownloadCandidates(rawApk, domestic = false)
+        assertEquals(rawApk, globalDownloads.first().second)
+        assertEquals("0.0.10", com.kingzcheung.xime.update.AppUpdateCatalog.versionOfApk("18IME-0.0.10-arm64-v8a.apk"))
+    }
 }

@@ -109,9 +109,8 @@ object KeyboardThemes {
     /** 从 xime.yaml 加载的配置覆盖项。 */
     private var configOverrides: Map<String, ColorSchemeEntry> = emptyMap()
 
-    /** 硬编码的默认主题列表（兜底，其余主题由 xime.yaml color_schemes 提供）。 */
-    private val defaultThemes = listOf(
-        Ios18Theme.create(),
+    /** 硬编码的默认主题列表（18输入法 6 套主打风格主题优先，附经典色系）。 */
+    private val defaultThemes = Ios18Theme.allSignatureThemes() + listOf(
         TransparentGlassTheme.create(),
         PureBlackTheme.create(),
         SoftLavenderTheme.create(),

@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,13 +34,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
@@ -152,38 +157,38 @@ internal fun rememberLiquidAppPalette(): LiquidAppPalette {
         if (dark) {
             LiquidAppPalette(
                 dark = true,
-                canvas = Color(0xFF0C0E12),
-                orbPrimary = Color(0xFF2575FC),
-                orbSecondary = Color(0xFF00B4D8),
-                cardFill = Color(0xFF171A21).copy(alpha = 0.88f),
-                innerTileFill = Color(0xFF222630).copy(alpha = 0.78f),
-                accent = Color(0xFF2F80FF),
-                accentGlow = Color(0xFF1A4B9C),
-                capsuleTint = Color(0xFF141822).copy(alpha = 0.56f),
-                dropletFill = Color(0xFF153466).copy(alpha = 0.78f),
-                dropletGlow = Color(0xFF4BA3FF),
-                textPrimary = Color(0xFFF3F6FB),
-                textSecondary = Color(0xFF939DAE),
-                divider = Color.White.copy(alpha = 0.07f),
+                canvas = Color(0xFF090B10),
+                orbPrimary = Color(0xFF2B7BFF),
+                orbSecondary = Color(0xFF00C2E0),
+                cardFill = Color(0xFF151922).copy(alpha = 0.86f),
+                innerTileFill = Color(0xFF1E2330).copy(alpha = 0.80f),
+                accent = Color(0xFF3385FF),
+                accentGlow = Color(0xFF1C54B8),
+                capsuleTint = Color(0xFF131722).copy(alpha = 0.58f),
+                dropletFill = Color(0xFF16386F).copy(alpha = 0.78f),
+                dropletGlow = Color(0xFF53A8FF),
+                textPrimary = Color(0xFFF4F7FC),
+                textSecondary = Color(0xFF939EB2),
+                divider = Color.White.copy(alpha = 0.065f),
                 success = Color(0xFF34D399),
                 warning = Color(0xFFFBBF24),
             )
         } else {
             LiquidAppPalette(
                 dark = false,
-                canvas = Color(0xFFEEF2F8),
-                orbPrimary = Color(0xFF2F80FF),
+                canvas = Color(0xFFEEF3FA),
+                orbPrimary = Color(0xFF3B82F6),
                 orbSecondary = Color(0xFF38BDF8),
-                cardFill = Color(0xFFFFFFFF).copy(alpha = 0.86f),
-                innerTileFill = Color(0xFFF2F5FB).copy(alpha = 0.92f),
+                cardFill = Color(0xFFFFFFFF).copy(alpha = 0.88f),
+                innerTileFill = Color(0xFFF3F6FC).copy(alpha = 0.94f),
                 accent = Color(0xFF007AFF),
                 accentGlow = Color(0xFF60A5FA),
-                capsuleTint = Color(0xFFFFFFFF).copy(alpha = 0.58f),
+                capsuleTint = Color(0xFFFFFFFF).copy(alpha = 0.62f),
                 dropletFill = Color(0xFF007AFF).copy(alpha = 0.14f),
                 dropletGlow = Color(0xFF38BDF8),
-                textPrimary = Color(0xFF101521),
-                textSecondary = Color(0xFF647084),
-                divider = Color(0xFF0F172A).copy(alpha = 0.065f),
+                textPrimary = Color(0xFF0F1624),
+                textSecondary = Color(0xFF647188),
+                divider = Color(0xFF0F172A).copy(alpha = 0.06f),
                 success = Color(0xFF10B981),
                 warning = Color(0xFFD97706),
             )
@@ -240,30 +245,43 @@ internal fun LiquidAmbientBackdrop(
             .fillMaxSize()
             .background(palette.canvas)
             .drawBehind {
-                val topOrbCenter = Offset(size.width * 0.86f, size.height * 0.10f)
+                val topOrbCenter = Offset(size.width * 0.86f, size.height * 0.09f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.orbPrimary.copy(alpha = if (palette.dark) 0.16f else 0.13f),
+                            palette.orbPrimary.copy(alpha = if (palette.dark) 0.20f else 0.14f),
                             Color.Transparent,
                         ),
                         center = topOrbCenter,
-                        radius = size.width * 0.78f,
+                        radius = size.width * 0.82f,
                     ),
-                    radius = size.width * 0.78f,
+                    radius = size.width * 0.82f,
                     center = topOrbCenter,
                 )
-                val bottomOrbCenter = Offset(size.width * 0.14f, size.height * 0.88f)
+                val midVioletCenter = Offset(size.width * 0.08f, size.height * 0.44f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.orbSecondary.copy(alpha = if (palette.dark) 0.10f else 0.10f),
+                            Color(0xFF7C3AED).copy(alpha = if (palette.dark) 0.09f else 0.06f),
+                            Color.Transparent,
+                        ),
+                        center = midVioletCenter,
+                        radius = size.width * 0.65f,
+                    ),
+                    radius = size.width * 0.65f,
+                    center = midVioletCenter,
+                )
+                val bottomOrbCenter = Offset(size.width * 0.22f, size.height * 0.90f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.orbSecondary.copy(alpha = if (palette.dark) 0.13f else 0.11f),
                             Color.Transparent,
                         ),
                         center = bottomOrbCenter,
-                        radius = size.width * 0.72f,
+                        radius = size.width * 0.76f,
                     ),
-                    radius = size.width * 0.72f,
+                    radius = size.width * 0.76f,
                     center = bottomOrbCenter,
                 )
             },
@@ -476,6 +494,80 @@ internal fun LiquidSectionHeader(
 }
 
 /**
+ * 液态玻璃彩色圆角图标底托（iOS 26 柔和发光色阶 + 镜面微边）。
+ */
+@Composable
+internal fun LiquidIconBadge(
+    icon: ImageVector,
+    tint: Color,
+    palette: LiquidAppPalette,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp,
+    active: Boolean = true,
+) {
+    val badgeShape = RoundedCornerShape(13.dp)
+    val effectiveTint = if (active) tint else palette.textSecondary
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(badgeShape)
+            .background(
+                if (active) {
+                    Brush.verticalGradient(
+                        listOf(
+                            tint.copy(alpha = if (palette.dark) 0.26f else 0.16f),
+                            tint.copy(alpha = if (palette.dark) 0.13f else 0.08f),
+                        ),
+                    )
+                } else {
+                    Brush.verticalGradient(listOf(palette.innerTileFill, palette.innerTileFill))
+                },
+            )
+            .border(
+                0.75.dp,
+                if (active) tint.copy(alpha = if (palette.dark) 0.36f else 0.22f) else palette.divider,
+                badgeShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = effectiveTint,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * 液态玻璃状态胶囊。
+ */
+@Composable
+internal fun LiquidStatusPill(
+    text: String,
+    color: Color,
+    palette: LiquidAppPalette,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = if (palette.dark) 0.18f else 0.11f))
+            .border(0.6.dp, color.copy(alpha = if (palette.dark) 0.30f else 0.18f), RoundedCornerShape(50))
+            .padding(horizontal = 9.dp, vertical = 3.dp),
+    ) {
+        Text(
+            text = text,
+            color = color,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
  * 液态玻璃设置行（卡片内点击项，圆角玻璃图标底托 + 右侧状态胶囊 + 箭头）。
  */
 @Composable
@@ -485,6 +577,7 @@ internal fun LiquidGlassSettingRow(
     subtitle: String,
     palette: LiquidAppPalette,
     onClick: () -> Unit,
+    iconTint: Color = palette.accent,
     status: String? = null,
     statusColor: Color = palette.textSecondary,
     showArrow: Boolean = true,
@@ -498,25 +591,7 @@ internal fun LiquidGlassSettingRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(palette.accent.copy(alpha = if (palette.dark) 0.16f else 0.10f))
-                .border(
-                    0.7.dp,
-                    palette.accent.copy(alpha = if (palette.dark) 0.28f else 0.16f),
-                    RoundedCornerShape(13.dp),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.accent,
-                modifier = Modifier.size(21.dp),
-            )
-        }
+        LiquidIconBadge(icon = icon, tint = iconTint, palette = palette)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -540,22 +615,20 @@ internal fun LiquidGlassSettingRow(
         }
         if (status != null) {
             Spacer(Modifier.width(10.dp))
-            Text(
+            LiquidStatusPill(
                 text = status,
                 color = statusColor,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                palette = palette,
                 modifier = Modifier.testTag("settings-status:$searchKey"),
             )
         }
         if (showArrow) {
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = palette.textSecondary.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp),
+                tint = palette.textSecondary.copy(alpha = 0.65f),
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -572,6 +645,7 @@ internal fun LiquidGlassToggleRow(
     checked: Boolean,
     palette: LiquidAppPalette,
     onCheckedChange: (Boolean) -> Unit,
+    iconTint: Color = palette.accent,
     onClick: (() -> Unit)? = null,
     searchKey: String = title,
 ) {
@@ -590,28 +664,7 @@ internal fun LiquidGlassToggleRow(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(
-                    if (checked) palette.accent.copy(alpha = if (palette.dark) 0.22f else 0.14f)
-                    else palette.innerTileFill,
-                )
-                .border(
-                    0.7.dp,
-                    if (checked) palette.accent.copy(alpha = 0.35f) else palette.divider,
-                    RoundedCornerShape(13.dp),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (checked) palette.accent else palette.textSecondary,
-                modifier = Modifier.size(21.dp),
-            )
-        }
+        LiquidIconBadge(icon = icon, tint = iconTint, palette = palette, active = checked)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -642,7 +695,7 @@ internal fun LiquidGlassToggleRow(
             },
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = palette.accent,
+                checkedTrackColor = iconTint,
                 checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = Color.White.copy(alpha = if (palette.dark) 0.85f else 1f),
                 uncheckedTrackColor = if (palette.dark) Color(0xFF2B303B) else Color(0xFFD5DCE8),
@@ -661,4 +714,78 @@ internal fun LiquidRowDivider(palette: LiquidAppPalette) {
             .height(0.6.dp)
             .background(palette.divider),
     )
+}
+
+/**
+ * 统一的一/二级页面液态玻璃顶栏（圆形液态玻璃返回按钮 + 粗体标题 + 右侧可选动作）。
+ */
+@Composable
+internal fun LiquidSettingsTopBar(
+    title: String,
+    onBack: () -> Unit,
+    palette: LiquidAppPalette = rememberLiquidAppPalette(),
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val view = LocalView.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LiquidGlassCircleButton(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "返回",
+            palette = palette,
+            onClick = {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                onBack()
+            },
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            color = palette.textPrimary,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            content = actions,
+        )
+    }
+}
+
+/**
+ * 统一的二级设置页面液态玻璃容器（柔和极光底布 + 透明 Scaffold + 液态玻璃顶栏）。
+ */
+@Composable
+internal fun LiquidSettingsScaffold(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val palette = rememberLiquidAppPalette()
+    Box(modifier.fillMaxSize()) {
+        LiquidAmbientBackdrop(palette)
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = { LiquidSettingsTopBar(title = title, onBack = onBack, palette = palette, actions = actions) },
+            snackbarHost = snackbarHost,
+            bottomBar = bottomBar,
+            floatingActionButton = floatingActionButton,
+            content = content,
+        )
+    }
 }

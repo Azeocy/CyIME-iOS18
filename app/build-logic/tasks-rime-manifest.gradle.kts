@@ -24,6 +24,8 @@ val prepareRimeManifest by tasks.registering {
             val relative = source.relativeTo(root).invariantSeparatorsPath
             if (assetRoot == "rime_chinese" && (
                 relative in excludedRimeChineseFiles ||
+                relative.startsWith("wubi86") ||
+                relative.startsWith("wubi98") ||
                 relative.startsWith("cyime_cangjie.") ||
                 relative.startsWith("cyime_quick.") ||
                 relative.startsWith("cyime_zhuyin") ||
